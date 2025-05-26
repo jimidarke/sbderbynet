@@ -8,7 +8,7 @@ $racerid = @$_POST['racer'];
 
 if (isset($_POST['barcode'])) {
   require_once('inc/barcode.inc');
-  $racerid = barcode_to_racerid($_POST['barcode']);
+  list($racerid, $created) = barcode_to_racerid($_POST['barcode']);
 }
 
 if ($_POST['action'] == 'racer.register') {
