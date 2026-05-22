@@ -52,12 +52,13 @@
     letter-spacing: .01em;
   }
   .meta {
-    margin-top: 4px;
+    margin-top: 6px;
     font-size: .95rem;
     color: var(--ink-mute);
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 12px;
+    align-items: center;
+    gap: 8px 12px;
   }
   .meta .round-chip {
     background: var(--accent);
@@ -67,9 +68,25 @@
     font-weight: 600;
     font-size: .85rem;
   }
-  .meta .heat-now {
-    font-weight: 600;
+  .heat-now-big {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    background: var(--now-bg);
+    border: 2px solid var(--now-edge);
     color: var(--ink);
+    padding: 6px 14px;
+    border-radius: 12px;
+    font-weight: 800;
+    font-size: 1.05rem;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    line-height: 1;
+  }
+  .heat-now-big .num {
+    font-size: 1.9rem;
+    color: var(--accent-deep);
+    letter-spacing: .01em;
   }
   nav {
     display: flex;
@@ -123,7 +140,19 @@
   td.l { font-weight: 600; width: 3rem; }
   td.p { font-weight: 800; font-size: 1.4rem; letter-spacing: .02em; }
   td.r { font-weight: 600; }
-  td.t { text-align: right; color: var(--ink-mute); white-space: nowrap; }
+  td.t {
+    text-align: right;
+    color: var(--ink);
+    white-space: nowrap;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: .01em;
+  }
+  /* Darker rule between heat groups so the table doesn't read as one wall of rows. */
+  tr.heat-sep td {
+    border-top: 3px solid var(--accent-deep);
+  }
+  tbody tr:first-child td { border-top: 0; }
   tr.up { background: var(--up); }
   tr.up td { color: var(--ink-mute); }
   tr.up td.p { color: var(--ink); }
@@ -183,6 +212,9 @@
     body { padding: 10px 8px 24px; }
     h1 { font-size: 1.2rem; }
     td.p { font-size: 1.25rem; }
+    td.t { font-size: 1.1rem; }
+    .heat-now-big { font-size: .95rem; padding: 5px 10px; }
+    .heat-now-big .num { font-size: 1.55rem; }
     thead th, tbody td { padding: 10px 7px; }
   }
 </style>
@@ -192,12 +224,13 @@
   <h1>🏁 Race Schedule</h1>
   <div class="meta">
     <span class="round-chip">{{ROUND}}</span>
-    <span class="heat-now">Current heat: {{HEAT_NOW}}</span>
+    <span class="heat-now-big">Heat <span class="num">{{HEAT_NOW}}</span></span>
   </div>
 </header>
 <nav>
   <a aria-current="page" href="schedule.html">Schedule</a>
   <a href="recent.html">Recent results</a>
+  <a href="myraces.html">My Races</a>
 </nav>
 <table>
   <thead>
@@ -207,6 +240,6 @@
 __STATSGEN_PAYLOAD__
   </tbody>
 </table>
-<footer><span class="refresh-dot"></span>Updated {{UPDATED}} · auto-refreshes every 30 s</footer>
+<footer><span class="refresh-dot"></span>Updated {{UPDATED}} · last 2 + current + upcoming heats · refreshes every 30 s</footer>
 </body>
 </html>
