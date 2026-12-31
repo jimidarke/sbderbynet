@@ -383,6 +383,10 @@ function handle_schedule_submit(roundid, n_times_per_lane, then_race) {
         return; // Prevent further actions
       }
 
+      if (data.outcome.summary != "success") {
+        alert("Unsuccessful scheduling: " + data.outcome.description);
+      }
+
       process_coordinator_poll_json(data);
 
 
