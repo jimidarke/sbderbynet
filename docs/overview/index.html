@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How DerbyNet works</title>
+<meta name="claude:search" content="A plain-language, picture guide to a soap box derby race system: one summary page, then sign-up to schedule, running a heat, line-up changes, screens and phones, the network, and open questions. Rounded cards in soft colours joined by labelled arrows. A system overview, architecture diagram or explainer for volunteers.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#1d2730;--soft:#4b5864;--line:#6b7884;--prep:#fcf0d6;--hub:#dce9f7;--track:#e2f0e1;--pub:#f1e6f6}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);color-scheme:light;font:16px/1.42 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;line-height:1.08;margin:0}
+h1,h2{font-size:clamp(32px,3.5vw,44px);font-weight:700}
+h3{font-size:21px;font-weight:700;margin-bottom:4px}
+h4{font:600 22px/1.15 "Barlow Semi Condensed","Arial Narrow",sans-serif;margin:26px 0 12px}
+p,dd,li{text-wrap:pretty}h3{text-wrap:balance}p{margin:0}
+.scroll{overflow-x:auto;margin-top:20px}.hill{display:block;width:100%;min-width:860px;height:auto}.c h3 .tag{font-family:Barlow,sans-serif;margin:0 0 0 6px;vertical-align:2px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px max(16px,calc(50vw - 760px));border-bottom:1px solid #d9dee2}
+nav a{flex:none;padding:11px 14px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500}
+nav a:hover,nav a:focus-visible{background:var(--hub)}
+.sheet{max-width:1600px;margin:auto;padding:34px clamp(16px,2.6vw,40px) 46px}
+.sheet+.sheet{border-top:1px solid #d9dee2}
+.lead{font-size:18px;color:var(--soft);margin-top:8px}
+.dia{position:relative;display:grid;margin-top:24px}
+.dia svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-50%);background:#fff;padding:1px 6px;font-size:14.5px;line-height:1.2;color:var(--soft);text-align:center;max-width:122px;width:max-content}
+.lab.up{transform:translate(-50%,-100%);max-width:104px;padding:0}
+.c{border-radius:16px;padding:14px 16px;background:#f3f5f6;font-size:15.5px}
+.prep{background:var(--prep)}.hub{background:var(--hub)}.track{background:var(--track)}.pub{background:var(--pub)}
+.plan{background:#fff;border:2px dashed #97a3ad}
+.tag{display:inline-block;background:#fff;border:1px solid #97a3ad;border-radius:99px;padding:1px 10px;font-size:13.5px;font-weight:600;margin-bottom:6px}
+.c ul{margin:4px 0 0;padding-left:18px}.c li{margin:2px 0}
+.links{list-style:none;padding:8px 0 0!important;margin-top:8px!important;border-top:1px solid #0002;color:var(--soft)}
+.g{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px;font-size:15px}
+.key span::before{content:"";display:inline-block;width:20px;height:14px;border-radius:5px;margin-right:7px;vertical-align:-1px;background:var(--k);border:1px solid #0003}
+.key .d::before{border:2px dashed #97a3ad}
+.dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--k)}
+h5{font:600 16px/1.2 "Barlow Semi Condensed","Arial Narrow",sans-serif;margin:12px 0 2px}
+.words{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 24px;margin:0;font-size:15.5px}.words dt{font-weight:600}.words dd{margin:0;color:var(--soft)}
+table{width:100%;border-collapse:separate;border-spacing:6px;font-size:16px;text-align:center;table-layout:fixed}th{font-weight:500;color:var(--soft)}td{background:#fff;border-radius:9px;padding:6px 2px;font-weight:600}
+.mv{background:#ffe08a}.out{text-decoration:line-through;color:#a32020}.gap{background:none;border:2px dashed #97a3ad;color:var(--soft);font-weight:500;padding:4px 2px}
+@media print,(min-width:1000px){
+ #d1{grid-template-columns:repeat(3,1fr);column-gap:132px;row-gap:32px}
+ #d6{grid-template-columns:1fr 1fr;column-gap:130px}
+ #d1 .c{display:flex;flex-direction:column;justify-content:center}
+ #d2{grid-template-columns:repeat(6,1fr);column-gap:32px}
+ #d2 .c{padding-inline:14px}
+ #d2b{grid-template-columns:repeat(4,1fr);column-gap:112px}
+ #d3{grid-template-columns:repeat(5,1fr);column-gap:36px;padding-bottom:44px}
+ #d4{grid-template-columns:1fr 1fr 1.5fr;column-gap:126px;align-items:center}
+ .links{display:none}
+}
+@media screen and (max-width:999px){
+ .dia{gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+ .dia svg,.lab{display:none}.dia .c{grid-area:auto!important}
+ .words{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+ .g2,.g3,.g4,.g5{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:34px;padding-top:12px;border-top:2px solid var(--ink);font-size:14.5px;color:var(--soft)}
+footer i{width:44px;height:16px;border:1px solid var(--ink);background:repeating-conic-gradient(var(--ink) 0 25%,#fff 0 50%) 0 0/14px 14px}
+footer b{color:var(--ink);font-weight:600}footer strong{margin-left:auto;color:var(--ink);font-weight:600}
+/* "printing" is set just before printing, so the arrows are measured at the printed width */
+.printing nav{display:none}
+.printing .sheet{position:relative;width:1320px;max-width:none;height:1018px;margin:0;padding:34px 34px 0;overflow:hidden;border:0!important}
+.printing footer{position:absolute;left:34px;right:34px;bottom:26px;margin:0}
+.printing .hill{width:74%;margin:auto;min-width:0}.printing #wires{zoom:.93;width:1419px;height:1094px}
+@page{size:11in 8.5in;margin:0}
+@media print{
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{zoom:.8;width:1320px}nav{display:none}
+ .sheet{break-after:page;break-inside:avoid}.sheet:last-of-type{break-after:auto}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Pages"><a href="#whole">The whole system</a><a href="#before">Sign-up to schedule</a><a href="#heat">Running a heat</a><a href="#lineup">Line-up changes</a><a href="#see">Screens and phones</a><a href="#wires">Network</a><a href="#plan">Still to plan</a></nav>
+
+<section class="sheet" id="whole">
+<h1>How DerbyNet works</h1>
+<p class="lead">DerbyNet is the race office for our soap box derby. It builds the schedule, times every run, and tells everyone who is up next and who won.</p>
+<div class="dia" id="d1">
+ <article class="c prep" id="a1" style="grid-area:1/1"><h3>Sign-up</h3><p>Parents register and pay. The list is loaded into DerbyNet.</p></article>
+ <article class="c hub" id="a2" style="grid-area:1/2"><h3>Race coordinator</h3><p>The boss on race day. Makes the critical calls and can override the system.</p></article>
+ <article class="c hub" id="a3" style="grid-area:1/3"><h3>Race crew</h3><p>Check racers in, watch the schedule, and get each racer to the right lane on time.</p></article>
+ <article class="c prep" id="a4" style="grid-area:2/1"><h3>Cart test day</h3><p>One week before. Every cart must pass, brakes included.</p></article>
+ <article class="c hub" id="a5" style="grid-area:2/2/4/3"><h3 style="font-size:28px">The race hub</h3><p>A small computer at the track. It keeps the one official record of racers, schedule and times, and everything else connects to it.</p></article>
+ <article class="c track" id="a6" style="grid-area:2/3"><h3>Start gate and finish timers</h3><p>One switch at the gate and one timer in each of the three lanes.</p></article>
+ <article class="c prep" id="a7" style="grid-area:3/1"><h3>Race-day check-in</h3><p>No check‑in, no race.</p></article>
+ <article class="c track" id="a8" style="grid-area:3/3"><h3>TVs and tablets</h3><p>Who is racing, who is on deck, results, awards and our sponsors.</p></article>
+ <article class="c prep" id="a9" style="grid-area:4/1"><h3>Schedule</h3><p>Built from who checked in: which cart runs in which lane, and when.</p></article>
+ <article class="c pub" id="a10" style="grid-area:4/2"><h3>Online copy</h3><p>A server on the internet that feeds the public pages. It can't change anything at the track.</p></article>
+ <article class="c pub" id="a11" style="grid-area:4/3"><h3>Families' phones</h3><p>Scan a code to see the schedule and results. Car numbers only, never names.</p></article>
+</div>
+<div class="key"><span style="--k:var(--prep)">Getting ready</span><span style="--k:var(--hub)">Running the race</span><span style="--k:var(--track)">Equipment at the track</span><span style="--k:var(--pub)">Public side</span><span class="d" style="--k:#fff">Not ready yet, on later pages</span></div>
+<h4>Three things to remember</h4>
+<div class="g g3">
+ <div class="c"><h3>Racing doesn't need the internet</h3><p>If the internet drops, racing carries on. Only the phone pages stop updating.</p></div>
+ <div class="c"><h3>A person can always take over</h3><p>If a timer fails, the coordinator can start a heat, type in a time or run the heat again.</p></div>
+ <div class="c"><h3>Children's names stay off public pages</h3><p>Phones show a car number, an age group and times, and nothing else about a child.</p></div>
+</div>
+<footer><i></i><b>How DerbyNet works</b><span>The whole system</span><span>Updated December 2026</span><strong>Page 1 of 7</strong></footer>
+</section>
+
+<section class="sheet" id="before">
+<h2>From sign-up to schedule</h2>
+<p class="lead">What a family goes through, and what the organizers set up along the way.</p>
+<div class="dia" id="d2">
+ <article class="c prep" id="b1"><h3>Sign up</h3><p>Kids sign up, parents pay the fee and get a confirmation email. <i>Planned: each racer's own QR code goes here.</i></p></article>
+ <article class="c prep" id="b2"><h3>Build the cart</h3><p>Families build it from the authorized kit, within the rules.</p></article>
+ <article class="c prep" id="b3"><h3>Test day</h3><p>One week before. A full test, including brakes and a run off the launch ramp, stopping within bounds. The race crew passes or fails it. Nothing is timed.</p></article>
+ <article class="c prep" id="b6"><h3>Practice day</h3><p>The day before the race. Come as you are and run the real track, any age against any age. It's a chance to get to know the hill.</p></article>
+ <article class="c prep" id="b4"><h3>Check in</h3><p>On race day, at the booth. No check‑in, no race.</p></article>
+ <article class="c hub" id="b5"><h3>Schedule is built</h3><p>DerbyNet fills the lanes and spaces out each racer's runs. From here on, we make changes carefully.</p></article>
+</div>
+<h4>What the organizers set up</h4>
+<div class="g g3">
+ <div class="c prep"><h3>The sign-up list</h3><p>Loaded from the registration spreadsheet. Late entries can be added by hand.</p></div>
+ <div class="c prep"><h3>Age groups</h3><p>Ages 6–8, 9–11 and 12–14, plus VIPs. Each group has its own tournament.</p></div>
+ <div class="c prep"><h3>The race format</h3><p>How many rounds there are, and how many racers move on from each.</p></div>
+</div>
+<h4>How racers move through the tournament</h4>
+<div class="dia" id="d2b" style="margin-top:0">
+ <article class="c hub" id="e1"><h3>Preliminary</h3><p>Three runs each, once in every lane. The times are added up.</p></article>
+ <article class="c hub" id="e2"><h3>Quarter-finals</h3><p>One run each. Ages 12–14 is smaller and skips this.</p></article>
+ <article class="c hub" id="e3"><h3>Semi-finals</h3><p>One run each. The fastest three reach the final.</p></article>
+ <article class="c hub" id="e4"><h3>Final</h3><p>One heat, three carts: first, second and third.</p></article>
+</div>
+<h4>Words we use</h4>
+<dl class="words">
+ <div><dt>Race</dt><dd>The whole competition. One trip down the hill is a heat.</dd></div>
+ <div><dt>Heat</dt><dd>One trip down the hill, with up to three carts side by side.</dd></div>
+ <div><dt>Round</dt><dd>One stage of an age group's tournament, made up of many heats.</dd></div>
+ <div><dt>Racer</dt><dd>The child driving. The system follows them by car number, or "pinny".</dd></div>
+ <div><dt>Lane</dt><dd>One of the three side-by-side paths down the hill.</dd></div>
+ <div><dt>Standing</dt><dd>Where a racer ranks within their age group.</dd></div>
+ <div><dt>On deck</dt><dd>Up next. Should already be heading for the start line.</dd></div>
+ <div><dt>DNF</dt><dd>Did not finish. Recorded as 99.999 seconds.</dd></div>
+</dl>
+<footer><i></i><b>How DerbyNet works</b><span>From sign-up to schedule</span><span>Updated December 2026</span><strong>Page 2 of 7</strong></footer>
+</section>
+
+<section class="sheet" id="heat">
+<h2>Running a heat</h2>
+<p class="lead">The same five steps repeat all day. The equipment does the timing, and people do everything else.</p>
+<div class="dia" id="d3">
+ <article class="c track" id="h1"><h3>Line up</h3><p>Screens show who is up and in which lane. The crew gets them there.</p></article>
+ <article class="c track" id="h2"><h3>Timers get ready</h3><p>Set each lane's finish switch. <span style="white-space:nowrap"><span class="dot" style="--k:#2f6fd0"></span>Blue</span> means ready, <span style="white-space:nowrap"><span class="dot" style="--k:#8745b5"></span>purple</span> means set the switch.</p></article>
+ <article class="c track" id="h3"><h3>Gate opens</h3><p>The start gate switch starts the clock for every lane. <span style="white-space:nowrap"><span class="dot" style="--k:#2c9a4b"></span>Lights</span> go green.</p></article>
+ <article class="c track" id="h4"><h3>Carts finish</h3><p>Each lane's switch is tripped at the line. <span style="white-space:nowrap"><span class="dot" style="--k:#cf3030"></span>That</span> lane turns red.</p></article>
+ <article class="c hub" id="h5"><h3>Times are saved</h3><p>The hub records the times, updates the screens and moves to the next heat.</p></article>
+</div>
+<h4 style="margin-top:14px">Race coordinator: the boss, with the critical controls</h4>
+<div class="g g4">
+ <div class="c hub"><h3>Start by hand</h3><p>A start button stands in if the gate switch isn't working.</p></div>
+ <div class="c hub"><h3>Enter or fix times</h3><p>Type in results from a stopwatch, or throw out a bad set.</p></div>
+ <div class="c hub"><h3>Mark a DNF</h3><p>For a crash, a breakdown or a last-minute dropout. After 70 seconds it happens by itself.</p></div>
+ <div class="c hub"><h3>Emergency message</h3><p>Takes over every screen until it is cleared.</p></div>
+ <div class="c hub"><h3>Run it again</h3><p>Repeat a heat after a false start or a timer problem.</p></div>
+ <div class="c hub"><h3>Pause, skip or go back</h3><p>Hold racing, or move to a different heat.</p></div>
+ <div class="c hub"><h3>Approve line-up changes</h3><p>See the new line-up first, then accept it.</p></div>
+ <div class="c hub"><h3>Watch the equipment</h3><p>See which timers are connected and ready.</p></div>
+</div>
+<h4>Race crew: the people who keep it moving</h4>
+<div class="g g4">
+ <div class="c hub"><h3>Watch the schedule</h3><p>Know who is racing now and who is coming up in the next few heats.</p></div>
+ <div class="c hub"><h3>Get racers in place</h3><p>Right kid, right cart, right lane, right time. It's a bigger job than you may think.</p></div>
+ <div class="c hub"><h3>Check racers in</h3><p>Run the booth on race day, and pass or fail carts on test day.</p></div>
+ <div class="c hub"><h3>Deal with no-shows</h3><p>Spot racers who haven't reached the start line and get them taken off. Once the schedule is built, that takes the coordinator's login.</p></div>
+</div>
+<footer><i></i><b>How DerbyNet works</b><span>Running a heat</span><span>Updated December 2026</span><strong>Page 3 of 7</strong></footer>
+</section>
+
+<section class="sheet" id="lineup">
+<h2>When the line-up changes</h2>
+<p class="lead">Kids get sick, get scared or arrive late. Once the schedule is built, we change it carefully and protect the results we have.</p>
+<div class="g g4" style="margin-top:24px">
+ <div class="c prep"><h3>Never checks in</h3><p>They aren't put in the schedule.</p></div>
+ <div class="c prep"><h3>Arrives late</h3><p>They can still check in after racing starts. We fit them into heats that haven't run, near the end where feasible.</p></div>
+ <div class="c prep"><h3>Drops out or doesn't show</h3><p>Use Pull Forward to fill their empty lanes.</p></div>
+ <div class="c prep"><h3>Does not finish (DNF)</h3><p>A crash, an equipment failure, or a last-minute dropout at the starting line. It records a time of 99.999 seconds and leaves the schedule alone. A DNF does not trigger Pull Forward.</p></div>
+</div>
+<h4 style="font-size:28px;margin-top:34px">How Pull Forward works</h4>
+<p style="margin-bottom:18px">When a racer drops out, the next racer in the <b>same lane</b> rolls forward into the empty spot, and everyone behind them in that lane moves up too. The other lanes stay put. The gap ends up at the end of the round, where it matters least.</p>
+<div class="dia" id="d6" style="margin-top:0">
+ <article class="c hub" id="f1"><h3>Before: car 22 drops out</h3><table><tr><th></th><th>Lane 1</th><th>Lane 2</th><th>Lane 3</th></tr><tr><th>Heat 5</th><td>8</td><td class="out">22</td><td>41</td></tr><tr><th>Heat 6</th><td>12</td><td class="mv">35</td><td>6</td></tr><tr><th>Heat 7</th><td>17</td><td class="mv">28</td><td>53</td></tr><tr><th>Heat 8</th><td>31</td><td class="mv">9</td><td>44</td></tr></table></article>
+ <article class="c hub" id="f2"><h3>After: lane 2 moves up one</h3><table><tr><th></th><th>Lane 1</th><th>Lane 2</th><th>Lane 3</th></tr><tr><th>Heat 5</th><td>8</td><td class="mv">35</td><td>41</td></tr><tr><th>Heat 6</th><td>12</td><td class="mv">28</td><td>6</td></tr><tr><th>Heat 7</th><td>17</td><td class="mv">9</td><td>53</td></tr><tr><th>Heat 8</th><td>31</td><td class="gap">empty</td><td>44</td></tr></table></article>
+</div>
+<div class="g g4" style="margin-top:22px">
+ <div class="c"><h3>Why the same lane</h3><p>Staging is flat, hot, tight and full of people. Rolling carts straight ahead is far easier than shuffling kids and carts sideways.</p></div>
+ <div class="c"><h3>Time to get up the hill</h3><p>It aims for about six heats between a racer's runs. If the next in line has just raced, it looks further back in that lane.</p></div>
+ <div class="c"><h3>Fair to everyone</h3><p>Everyone else keeps the same number of runs, in the lanes they were given. Finished heats never change.</p></div>
+ <div class="c"><h3>A person decides</h3><p>If someone would race too soon, it warns us. The coordinator accepts or cancels, and can announce the change on the screens.</p></div>
+</div>
+<footer><i></i><b>How DerbyNet works</b><span>When the line-up changes</span><span>Updated December 2026</span><strong>Page 4 of 7</strong></footer>
+</section>
+
+<section class="sheet" id="see">
+<h2>What people see: screens and phones</h2>
+<p class="lead">We use TVs and a few tablets around the track. The coordinator picks a "scene" and every screen changes to match.</p>
+<h4>The five scenes</h4>
+<div class="g g5">
+ <div class="c track"><h3>Welcome</h3><p>A greeting as people arrive</p></div>
+ <div class="c track"><h3>Check-in</h3><p>Who still needs to check in</p></div>
+ <div class="c track"><h3>Racing</h3><p>Now racing, and who is on deck</p></div>
+ <div class="c track"><h3>Results</h3><p>Times and places by racer</p></div>
+ <div class="c track"><h3>Awards</h3><p>The winners</p></div>
+</div>
+<div class="c track" style="margin-top:14px"><h3>Our sponsors are part of the show</h3><p>Sponsors help make the day happen, so their logos go up on the screens. They play as a slideshow on any TV or tablet, 30 seconds each unless we change it.</p></div>
+<h4>The public side</h4>
+<div class="dia" id="d4" style="margin-top:0">
+ <article class="c hub" id="p1"><h3>Race hub</h3><p>Sends a fresh copy after each change.</p></article>
+ <article class="c pub" id="p2"><h3>Online copy</h3><p>Makes simple pages, leaving the names out.</p></article>
+ <article class="c pub" id="p3"><h3>On a phone</h3><p>Scan the printed code to see the schedule and the results. They normally update within 5 to 12 seconds.</p></article>
+</div>
+<h4>How we protect the children</h4>
+<div class="g g3">
+ <div class="c pub"><h3>No names online</h3><p>Public pages show car number, age group and times. No names, no photos.</p></div>
+ <div class="c pub"><h3>Private link</h3><p>The pages open only from our long, unguessable link, and we change it before each event.</p></div>
+ <div class="c pub"><h3>Full record locked away</h3><p>The online copy of the full race record does include names. The public pages don't give access to it.</p></div>
+</div>
+<p style="margin-top:10px;color:var(--soft)">Screens at the track show only a first name and last initial, like "Sam T." We encourage everyone to use the pinny number instead.</p>
+<h4>Not part of race day yet</h4>
+<div class="g g3">
+ <div class="c plan"><h3>Racer QR code for check-in</h3><p>Each racer would have their own code to scan at the booth, for a faster line. Not built yet.</p></div>
+ <div class="c plan"><h3>Audience voting</h3><p>A first version is built but never used. We need to think it through first.</p></div>
+ <div class="c plan"><h3>Automatic replay</h3><p>A possible future option: replay each heat on the TVs. We would need to buy a camera.</p></div>
+</div>
+<footer><i></i><b>How DerbyNet works</b><span>Screens and phones</span><span>Updated December 2026</span><strong>Page 5 of 7</strong></footer>
+</section>
+
+<section class="sheet" id="wires">
+<h2>Network connectivity</h2>
+<p class="lead">An extender at each spot carries the network to the middle, at the start line. A Wi‑Fi repeater then covers everyone close by.</p>
+<div class="scroll"><svg class="hill" viewBox="0 0 1256 466" role="img" aria-label="Side view of the hill. Staging and check-in are at the top, almost level with the start line and DerbyNet hub. The lanes run down the front face to the finish timers. Phones get updates from the internet. An extender at each end points to the one at the top, and each spot has its own Wi‑Fi.">
+<defs>
+<g id="mast"><path d="M0 0V-140M-14 0L0 -34L14 0" fill="none" stroke="#3d4a55" stroke-width="4" stroke-linecap="round"/><rect x="-9" y="-156" width="18" height="30" rx="5" fill="#fff" stroke="#3d4a55" stroke-width="3"/></g>
+<g id="wifi" fill="none" stroke="#2f6fd0" stroke-width="3.5" stroke-linecap="round"><path d="M-14 -10A20 20 0 0 1 14 -10M-8 -3A11 11 0 0 1 8 -3"/><circle cy="4" r="2" fill="#2f6fd0"/></g>
+<g id="cart"><path d="M-24 -9L-20 -17H2L8 -24H15L24 -11V-9Z" fill="#d9553f"/><circle cx="-3" cy="-25" r="6.5" fill="#3d4a55"/><circle cx="-15" cy="-6" r="6" fill="#1d2730"/><circle cx="15" cy="-6" r="6" fill="#1d2730"/></g>
+<g id="tent"><path d="M-44 -36V0M44 -36V0" stroke="#3d4a55" stroke-width="3"/><path d="M-52 -34L0 -64L52 -34Z" fill="#f3c968"/><rect x="-32" y="-18" width="64" height="5" fill="#3d4a55"/><path d="M-26 -13V0M26 -13V0" stroke="#3d4a55" stroke-width="3"/></g>
+</defs>
+<rect width="1256" height="466" rx="18" fill="#eef5fb"/>
+<path d="M0 224H250C340 224 420 210 510 210H730C860 210 920 390 1060 390H1256V448Q1256 466 1238 466H18Q0 466 0 448Z" fill="#cfe3cb"/>
+<g fill="none" stroke="#fff" stroke-width="4"><path d="M730 220C855 220 912 400 1050 400H1240"/><path d="M730 232C848 232 902 412 1040 412H1240"/><path d="M730 244C841 244 892 424 1030 424H1240"/></g>
+<g stroke="#6b7884" stroke-width="3" stroke-dasharray="1 9" stroke-linecap="round"><path d="M252 82L606 70"/><path d="M1070 246L634 72"/></g>
+<path d="M640 58L1020 58" stroke="#8a6aa0" stroke-width="2.5" stroke-dasharray="9 7"/>
+<path d="M1050 92a26 26 0 0 1 2-52a36 36 0 0 1 66-12a30 30 0 0 1 50 14a25 25 0 0 1 2 50Z" fill="#f1e6f6" stroke="#8a6aa0" stroke-width="2"/>
+<use href="#mast" x="237" y="224"/><use href="#mast" x="620" y="212"/><path d="M1158 96L1178 126" stroke="#8a6aa0" stroke-width="2.5" stroke-dasharray="6 5"/><rect x="1172" y="130" width="30" height="54" rx="6" fill="#fff" stroke="#3d4a55" stroke-width="3"/><path d="M1179 143h16M1179 151h16M1179 159h10" stroke="#8a6aa0" stroke-width="3"/><circle cx="1187" cy="176" r="2" fill="#3d4a55"/><use href="#mast" x="1083" y="390"/>
+<use href="#tent" x="62" y="224"/><use href="#cart" x="140" y="224"/><use href="#cart" x="194" y="224"/>
+<use href="#tent" x="556" y="210"/><rect x="540" y="177" width="16" height="14" rx="2" fill="#2f6fd0"/><circle cx="572" cy="180" r="7" fill="#3d4a55"/>
+<path d="M730 210V166" stroke="#3d4a55" stroke-width="5" stroke-linecap="round"/><use href="#cart" x="699" y="210"/>
+<use href="#cart" transform="translate(891 300) rotate(42.7)"/>
+<path d="M1150 390V322M1240 390V322" stroke="#3d4a55" stroke-width="4"/><rect x="1148" y="318" width="94" height="20" fill="#fff" stroke="#3d4a55" stroke-width="2"/><path d="M1149 319h13v9h-13zM1175 319h13v9h-13zM1201 319h13v9h-13zM1227 319h14v9h-14zM1162 328h13v9h-13zM1188 328h13v9h-13zM1214 328h13v9h-13z" fill="#1d2730"/>
+<g fill="#2c9a4b" stroke="#3d4a55" stroke-width="2"><rect x="1162" y="372" width="14" height="18" rx="3"/><rect x="1188" y="372" width="14" height="18" rx="3"/><rect x="1214" y="372" width="14" height="18" rx="3"/></g>
+<use href="#wifi" x="205" y="126"/><use href="#wifi" x="654" y="146"/><use href="#wifi" x="1118" y="290"/>
+<g font-size="16" fill="#1d2730" font-family="Barlow,sans-serif" font-weight="500">
+<text x="182" y="130" text-anchor="end">Local Wi‑Fi</text><text x="675" y="150">Local Wi‑Fi</text><text x="1140" y="294">Local Wi‑Fi</text>
+<text transform="translate(428 66) rotate(-2)" text-anchor="middle">extender link</text><text transform="translate(860 146) rotate(21.8)" text-anchor="middle">extender link</text>
+<text x="1110" y="62" text-anchor="middle">Internet,</text><text x="1110" y="81" text-anchor="middle">as available</text>
+<text x="780" y="50" text-anchor="middle">one-way copy</text><text x="1187" y="204" text-anchor="middle">Phone updates</text><text x="1160" y="118" text-anchor="end">schedule, results</text></g>
+<rect x="46" y="113" width="46" height="24" rx="12" fill="#f3c968"/><text x="69" y="130" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2730" font-family="Barlow,sans-serif">New</text>
+<g font-size="20" font-weight="700" fill="#1d2730" font-family="'Barlow Semi Condensed',sans-serif" text-anchor="middle"><text x="128" y="258">Staging and check-in</text><text x="1195" y="450">Finish timers</text><text x="620" y="252">Start line and DerbyNet hub</text></g>
+</svg></div>
+<div class="g g3" style="margin-top:14px">
+ <div class="c prep"><h3>Staging and check-in <span class="tag">New Wi‑Fi</span></h3><p>The booth gets its own Wi‑Fi for 2027, so check-in is reliable. In 2026 the signal didn't reach that far.</p></div>
+ <div class="c hub"><h3>Start line</h3><p>The DerbyNet hub, the coordinator, the start gate switch and the on-deck screen. Everything meets here.</p></div>
+ <div class="c track"><h3>Front face: lanes and finish line</h3><p>Three race lanes, a finish timer for each lane, and the now‑racing screen.</p></div>
+</div>
+<h4>If something breaks</h4>
+<div class="g g5">
+ <div class="c track"><h3>Start gate switch</h3><p>Use the start button on the coordinator page.</p></div>
+ <div class="c track"><h3>A finish timer</h3><p>Time that lane by stopwatch and type it in.</p></div>
+ <div class="c hub"><h3>An extender</h3><p>Everything at that spot drops at once. Re-aim it, then re-run the heat if needed.</p></div>
+ <div class="c pub"><h3>Internet</h3><p>Keep racing. Phone pages catch up when it returns.</p></div>
+ <div class="c hub"><h3>The hub itself</h3><p>Load a fresh memory card from the gear bag's USB stick. Goal: racing again within 30 minutes.</p></div>
+</div>
+<h4>How we keep it secure</h4>
+<div class="g g4">
+ <div class="c hub"><h3>Private Wi‑Fi</h3><p>For official use only. The public never joins it.</p></div>
+ <div class="c hub"><h3>Logins by job</h3><p>Race crew can check racers in, but only the coordinator can run the race.</p></div>
+ <div class="c hub"><h3>One-way copy</h3><p>The hub sends out to the internet. Nothing online can reach back and control the race.</p></div>
+ <div class="c hub"><h3>Before each event</h3><p>Change the passwords and public link, set screens to short names, and test the equipment.</p></div>
+</div>
+<p style="margin-top:12px;color:var(--soft)">As of December 2026 the online server is switched off for the off-season. It must be set up again before the phone pages will work.</p>
+<footer><i></i><b>How DerbyNet works</b><span>Network connectivity</span><span>Updated December 2026</span><strong>Page 6 of 7</strong></footer>
+</section>
+
+<section class="sheet" id="plan">
+<h2>Still to plan</h2>
+<p class="lead">These ideas are untested, because race day 2026 was rained out. Code alone won't solve them: people need to agree on the rules first.</p>
+<div class="g g3" style="margin-top:24px">
+ <div class="c plan"><h3>Timing on practice day</h3><p>If we want to keep times, we need an easy way to type in car numbers as carts come to the line. A first version was tried at the 2026 practice and needs more work. Practice day is also our rehearsal.</p><h5>To decide</h5><ul><li>Do we record times, or just let the kids run?</li><li>Who types in the numbers?</li><li>Do families get to see the times?</li></ul></div>
+ <div class="c plan"><h3>Rain plan</h3><p>We could shorten the tournament to fit a smaller window of dry weather. A shorter format is drafted, but it has never been raced.</p><h5>To decide</h5><ul><li>Fewer runs each, or fewer rounds?</li><li>Who makes the call, and by what time?</li><li>What is fair if some heats have already run?</li></ul></div>
+ <div class="c plan"><h3>Extra races on the day</h3><p>The VIPs may want a second round. Someone may want a geriatric race, to settle who really had the fastest cart in 1974. Fun ideas, but every extra heat takes time from the kids' schedule.</p><h5>To decide</h5><ul><li>Where does it fit in the day?</li><li>One run, or a real tournament?</li><li>Whose carts, and have they passed the brake test?</li></ul></div>
+ <div class="c plan"><h3>Personal QR codes for racers</h3><p>Each racer would get their own code in the confirmation email, to scan at the booth for a faster line.</p><h5>To decide</h5><ul><li>What if the code is lost or shared?</li><li>Who carries it, the parent or the racer?</li><li>What must a volunteer still check?</li></ul></div>
+ <div class="c plan"><h3>Audience voting</h3><p>People in the crowd would vote from their phones for awards.</p><h5>To decide</h5><ul><li>What are people voting on?</li><li>How do we keep it fair, and kind to the kids?</li><li>When does it open and close?</li></ul></div>
+ <div class="c plan"><h3>Automatic replay</h3><p>Show each heat again on the TVs right after it finishes. Not in scope for now.</p><h5>To decide</h5><ul><li>Is it worth buying a camera?</li><li>Where would it go, and who looks after it?</li><li>Are parents comfortable with video of the kids?</li></ul></div>
+</div>
+<footer><i></i><b>How DerbyNet works</b><span>Still to plan</span><span>Updated December 2026</span><strong>Page 7 of 7</strong></footer>
+</section>
+
+<script>
+{
+// [from, side, to, side, label, two-way]
+const E={
+d1:[['a1','b','a4','t',''],['a4','b','a7','t',''],['a7','b','a9','t',''],['a7','r','a5','l','who is here'],['a9','r','a5','l','heats and lanes'],['a2','r','a3','l','',1],['a2','b','a5','t','',1],['a6','l','a5','r','start and finish times'],['a5','r','a8','l','who is up, results'],['a5','b','a10','t',''],['a10','r','a11','l','schedule, results']],
+d2:[['b1','r','b2','l',''],['b2','r','b3','l',''],['b3','r','b6','l',''],['b6','r','b4','l',''],['b4','r','b5','l','']],
+d2b:[['e1','r','e2','l','top 27 move on'],['e2','r','e3','l','top 9 move on'],['e3','r','e4','l','top 3 move on']],
+d3:[['h1','r','h2','l',''],['h2','r','h3','l',''],['h3','r','h4','l',''],['h4','r','h5','l',''],['h5','b','h1','b','next heat']],
+d6:[['f1','r','f2','l','lane 2 rolls forward']],
+d4:[['p1','r','p2','l','one-way copy'],['p2','r','p3','l','pages without names']]};
+const $=i=>document.getElementById(i);
+// Spread the arrows that share one side of a card, so they don't land on one point.
+const F={'d1:3':[,.7],'d1:4':[,.88],'d1:7':[,.25],'d1:8':[.75,.5]};
+for(const [d,es] of Object.entries(E)){
+ for(const [a,,b,,t,two] of es){ // the same links as text, for narrow screens
+  const c=$(a);let u=c.querySelector('.links');
+  if(!u){u=document.createElement('ul');u.className='links';c.append(u)}
+  const li=document.createElement('li');
+  li.textContent=(two?'↔ ':'→ ')+$(b).querySelector('h3').textContent+(t?': '+t:'');u.append(li);
+ }
+}
+function draw(d){
+ const box=$(d),o=box.getBoundingClientRect();
+ box.querySelectorAll('svg,.lab').forEach(e=>e.remove());
+ if(innerWidth<1000)return;
+ let s='';const labs=[];
+ E[d].forEach(([a,sa,b,sb,t,two],i)=>{
+  const f=F[d+':'+i]||[],pt=(id,side,k=.5)=>{const r=$(id).getBoundingClientRect(),x=r.left-o.left,y=r.top-o.top;
+   return side=='r'?[x+r.width+3,y+r.height*k]:side=='l'?[x-3,y+r.height*k]:side=='b'?[x+r.width*k,y+r.height+3]:[x+r.width*k,y-3]};
+  let [x1,y1]=pt(a,sa,f[0]),[x2,y2]=pt(b,sb,f[1]),p,lx=(x1+x2)/2,ly=(y1+y2)/2,up=0;
+  if(sa=='b'&&sb=='b'){const y=Math.max(y1,y2)+26;p=`M${x1} ${y1}V${y-12}Q${x1} ${y} ${x1-12} ${y}H${x2+12}Q${x2} ${y} ${x2} ${y-12}V${y2}`;ly=y}
+  else if(sa=='b'||sa=='t')p=`M${x1} ${y1}L${x2} ${y2}`;
+  else{
+   if(Math.abs(y2-y1)<44){y2=y1;ly=y1-5;up=1;p=`M${x1} ${y1}H${x2}`}
+   else{const h=Math.sign(x2-x1),v=Math.sign(y2-y1),q=Math.min(12,Math.abs(y2-y1)/2),m=lx;
+    p=`M${x1} ${y1}H${m-h*q}Q${m} ${y1} ${m} ${y1+v*q}V${y2-v*q}Q${m} ${y2} ${m+h*q} ${y2}H${x2}`}
+  }
+  s+=`<path d="${p}" fill="none" stroke="#6b7884" stroke-width="2" marker-end="url(#m${d})"${two?` marker-start="url(#m${d})"`:''}/>`;
+  if(t)labs.push([t,lx,ly,up]);
+ });
+ box.insertAdjacentHTML('beforeend',`<svg aria-hidden="true"><defs><marker id="m${d}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7884"/></marker></defs>${s}</svg>`);
+ for(const [t,x,y,up] of labs){const e=document.createElement('span');e.className=up?'lab up':'lab';e.setAttribute('aria-hidden','true');e.textContent=t;e.style.left=x+'px';e.style.top=y+'px';box.append(e)}
+}
+const all=()=>Object.keys(E).forEach(draw);
+addEventListener('beforeprint',()=>{document.documentElement.classList.add('printing');all()});
+addEventListener('afterprint',()=>{document.documentElement.classList.remove('printing');all()});
+const sizeWatch=new ResizeObserver(all);sizeWatch.observe(document.body);
+document.fonts?.ready.then(all);all();
+}
+</script>
+</body>
+</html>
