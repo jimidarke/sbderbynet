@@ -5,6 +5,13 @@ require_once('inc/masterheat.inc');
 require_once('inc/kiosks.inc');
 require_once('inc/racing-state.inc');
 require_once('inc/rounds.inc');
+require_once('inc/pull-forward-lanes.inc');
+
+// Pull-forward flags a moved racer who ends up fewer than this many heats
+// from another of their runs: they may not be back up the hill in time.
+// (Raced Heat 10 -> flagged if moved into Heat 11 or 12.)  A class whose own
+// rest setting is smaller uses that instead.
+define("PULL_FORWARD_MIN_TURNAROUND", 3);
 
 // Time limit for finding the "best" schedule for injection of a single racer.
 define("INJECTION_TIME_LIMIT", 10);  // in seconds
@@ -44,6 +51,9 @@ class ScheduleAdjuster {
   // elements populated with racerids.  If $race_chart[$h] is null, then the
   // corresponding heat has already been run and cannot be rescheduled.
   private $race_chart;
+  // Every heat as loaded, raced ones included.  Pull-forward reads the raced
+  // heats to tell whether a racer has only just raced.
+  private $full_chart;
   private $nheats;
   private $nheats_unraced;
   private $nheats_new;
@@ -124,6 +134,7 @@ class ScheduleAdjuster {
       .' WHERE r.roundid = :roundid',
       array(':roundid' => $roundid), 6);
     $this->load_race_chart();
+    $this->full_chart = $this->race_chart;
 
     $heats_raced = 0;
     for ($h = 0; $h < count($this->heat_numbers); ++$h) {
@@ -615,17 +626,21 @@ class ScheduleAdjuster {
   }
 
   // =========================================================
-  // Pull-Forward: Fill gaps from dropout by pulling racers from later heats
+  // Pull-Forward: close the gaps a withdrawn racer leaves
   // =========================================================
 
   private $pull_forward_moves = array();
   private $pull_forward_trailing_byes = array();
   private $pull_forward_warnings = array();
+  private $pull_forward_blocked = array();
+  private $pull_forward_removed_heats = array();
+  private $pull_forward_gap_heats = array();
 
   public function get_pull_forward_moves() {
     return $this->pull_forward_moves;
   }
 
+  // Slots the withdrawal leaves empty (heat, lane), wherever they are.
   public function get_pull_forward_trailing_byes() {
     return $this->pull_forward_trailing_byes;
   }
@@ -634,225 +649,80 @@ class ScheduleAdjuster {
     return $this->pull_forward_warnings;
   }
 
-  // Main pull-forward entry point. Removes dropout from all unraced heats,
-  // then fills each gap by pulling the nearest available racer from a later
-  // heat, cascading until gaps reach the end of the schedule.
-  public function pull_forward($dropout_racerid) {
-    $this->pull_forward_moves = array();
-    $this->pull_forward_trailing_byes = array();
-    $this->pull_forward_warnings = array();
+  // Gaps left empty because the cart behind is already in that heat.
+  public function get_pull_forward_blocked() {
+    return $this->pull_forward_blocked;
+  }
 
-    // Phase 1: Find all gaps created by the dropout
-    $gap_queue = array();
+  // Heats at the end of the round that ended up with nobody in them.
+  public function get_pull_forward_removed_heats() {
+    return $this->pull_forward_removed_heats;
+  }
+
+  // The heats the dropout was taken out of.
+  public function get_pull_forward_gap_heats() {
+    return $this->pull_forward_gap_heats;
+  }
+
+  // The chart as it now stands: one entry per heat, null for a raced heat.
+  public function unraced_chart() {
+    return $this->race_chart;
+  }
+
+  // Main pull-forward entry point.  Removes the dropout from all unraced
+  // heats, then closes each gap from the SAME lane: the lane's queue rolls
+  // forward.  Nobody changes lanes and nobody passes anybody, because carts in
+  // the staging area can only go straight ahead.  The rules themselves live in
+  // inc/pull-forward-lanes.inc; see docs/PULL_FORWARD.md.
+  //
+  // Deliberately does NOT call squeeze_out_byes(): that would dissolve the
+  // next heat to race and send its racers to the back of the schedule.
+  public function pull_forward($dropout_racerid) {
+    $raced = array();
+    $chart = array();
     for ($h = 0; $h < $this->nheats; ++$h) {
-      if ($this->race_chart[$h] === null) continue; // Already raced, immutable
-      for ($lane = 0; $lane < $this->nlanes; ++$lane) {
-        if ($this->race_chart[$h][$lane] == $dropout_racerid &&
-            $this->race_chart[$h][$lane] !== null) {
-          $this->race_chart[$h][$lane] = null;
-          $gap_queue[] = array($h, $lane);
-          $this->chart_modified = true;
-          if ($this->trace) {
-            $this->trace[] = "Pull-forward: removed dropout racer $dropout_racerid "
-                           . "from heat " . ($h + 1) . " lane " . ($lane + 1);
-          }
-        }
-      }
+      $raced[] = ($this->race_chart[$h] === null);
+      $chart[] = ($this->race_chart[$h] === null) ? $this->full_chart[$h] : $this->race_chart[$h];
     }
 
-    // Sort by heat ascending (fill soonest gaps first)
-    usort($gap_queue, function ($a, $b) { return $a[0] - $b[0]; });
+    // min_heat_gap = 0 is the legacy "only back-to-back matters" setting.
+    $min_turnaround = $this->min_heat_gap > 0
+        ? min(PULL_FORWARD_MIN_TURNAROUND, $this->min_heat_gap) : 2;
+
+    $result = pull_forward_close_lanes($chart, $raced, $dropout_racerid, $min_turnaround);
+
+    $this->pull_forward_moves = $result['moves'];
+    $this->pull_forward_trailing_byes = $result['empty'];
+    $this->pull_forward_warnings = $result['warnings'];
+    $this->pull_forward_blocked = $result['blocked'];
+    $this->pull_forward_removed_heats = $result['removed_heats'];
+    $this->pull_forward_gap_heats = $result['gap_heats'];
+
+    if (count($result['gap_heats']) > 0) {
+      $this->chart_modified = true;
+    }
+
+    $nheats_now = count($result['chart']);
+    for ($h = 0; $h < $nheats_now; ++$h) {
+      if (!$raced[$h]) {
+        $this->race_chart[$h] = $result['chart'][$h];
+      }
+    }
+    if ($nheats_now < $this->nheats) {
+      // Heats at the end of the round with nobody left in them.
+      $this->nheats_unraced -= ($this->nheats - $nheats_now);
+      array_splice($this->race_chart, $nheats_now);
+      array_splice($this->heat_numbers, $nheats_now);
+      $this->nheats = $nheats_now;
+    }
 
     if ($this->trace) {
-      $this->trace[] = "Pull-forward: " . count($gap_queue) . " gap(s) to fill";
+      unset($result['chart']);
+      $this->trace[] = array('pull-forward' => $result);
+      $this->trace[] = $this->chart_debug();
     }
 
-    // Phase 2 + 3: Fill gaps with cascade
-    while (!empty($gap_queue)) {
-      $gap = array_shift($gap_queue);
-      $gap_heat = $gap[0];
-      $gap_lane = $gap[1];
-
-      $best = $this->find_best_pull_forward_candidate($gap_heat, $gap_lane);
-
-      if ($best === null) {
-        // No candidate available — leave as trailing bye
-        $this->pull_forward_trailing_byes[] = array(
-          'heat' => $gap_heat + 1,
-          'lane' => $gap_lane + 1
-        );
-        if ($this->trace) {
-          $this->trace[] = "Pull-forward: no candidate for heat "
-                         . ($gap_heat + 1) . " lane " . ($gap_lane + 1) . " — leaving as bye";
-        }
-        continue;
-      }
-
-      // Execute the move
-      $pulled_racerid = $best['racerid'];
-      $source_heat = $best['source_heat'];
-      $source_lane = $best['source_lane'];
-
-      $this->race_chart[$gap_heat][$gap_lane] = $pulled_racerid;
-      $this->race_chart[$source_heat][$source_lane] = null;
-      $this->chart_modified = true;
-
-      $move = array(
-        'gap_heat' => $gap_heat + 1,
-        'gap_lane' => $gap_lane + 1,
-        'pulled_racerid' => $pulled_racerid,
-        'source_heat' => $source_heat + 1,
-        'source_lane' => $source_lane + 1,
-        'score' => $best['score']
-      );
-      $this->pull_forward_moves[] = $move;
-
-      if ($this->trace) {
-        $this->trace[] = "Pull-forward: moved racer $pulled_racerid from heat "
-                       . ($source_heat + 1) . " lane " . ($source_lane + 1)
-                       . " to heat " . ($gap_heat + 1) . " lane " . ($gap_lane + 1)
-                       . " (score: " . $best['score'] . ")";
-      }
-
-      // Check for fairness warnings
-      $this->check_pull_forward_warnings($pulled_racerid, $gap_heat);
-
-      // Cascade: the source slot is now a gap
-      $gap_queue[] = array($source_heat, $source_lane);
-      usort($gap_queue, function ($a, $b) { return $a[0] - $b[0]; });
-    }
-
-    // Phase 4: Compression handled by caller via squeeze_out_byes()
     $this->look_for_byes();
-  }
-
-  // Find the best racer to pull from a later heat into the gap.
-  // Returns null if no candidate is available.
-  private function find_best_pull_forward_candidate($gap_heat, $gap_lane) {
-    $best = null;
-    $best_score = PHP_INT_MAX;
-
-    for ($h = $gap_heat + 1; $h < $this->nheats; ++$h) {
-      if ($this->race_chart[$h] === null) continue; // Already raced
-
-      for ($lane = 0; $lane < $this->nlanes; ++$lane) {
-        if (($this->lane_mask & (1 << $lane)) != 0) continue; // Masked lane
-
-        $candidate = $this->race_chart[$h][$lane];
-        if ($candidate === null) continue; // Bye slot
-
-        // Hard constraint: candidate must not already be in the gap heat
-        if (in_array($candidate, $this->race_chart[$gap_heat], true)) continue;
-
-        // Score: lower is better
-        $score = $this->score_pull_forward_candidate($candidate, $gap_heat, $gap_lane, $h);
-
-        if ($score < $best_score) {
-          $best_score = $score;
-          $best = array(
-            'racerid' => $candidate,
-            'source_heat' => $h,
-            'source_lane' => $lane,
-            'score' => $score
-          );
-        }
-      }
-
-      // If we found a candidate in this heat with no rest-window penalty at
-      // all, no need to search further heats (proximity only gets worse).
-      // The minimum-possible score for a candidate from heat $h is the
-      // proximity term alone.
-      $clean_score_for_h = ($h - $gap_heat) * 100;
-      if ($best !== null && $best['source_heat'] == $h && $best_score == $clean_score_for_h) {
-        break;
-      }
-    }
-
-    return $best;
-  }
-
-  // Score a candidate for pull-forward. Lower is better.
-  private function score_pull_forward_candidate($candidate_racerid, $gap_heat, $gap_lane, $source_heat) {
-    // Proximity: prefer closest heat
-    $proximity = ($source_heat - $gap_heat) * 100;
-
-    // Windowed rest penalty: look backwards AND forwards from the gap_heat
-    // within min_heat_gap, charging a linearly-decaying cost for each
-    // appearance.  Mirrors rate_consecutive() in schedule_ordered.inc so
-    // initial scheduling and mid-event reschedules behave the same way.
-    $consecutive_penalty = 0;
-    $window = $this->min_heat_gap > 0 ? $this->min_heat_gap : 2;
-    for ($d = 1; $d < $window; ++$d) {
-      // Full 5000 at d=1 (legacy preserved), tapering to ~5000/window near edge.
-      $weight = (int)round(5000 * ($window - $d + 1) / $window);
-      foreach (array($gap_heat - $d, $gap_heat + $d) as $h) {
-        if ($h < 0 || $h >= $this->nheats) continue;
-        if ($h == $source_heat) continue;  // pulling FROM here -- racer leaves
-        if ($this->race_chart[$h] === null) continue;
-        if (in_array($candidate_racerid, $this->race_chart[$h], true)) {
-          $consecutive_penalty += $weight;
-        }
-      }
-    }
-
-    // Lane penalty: candidate already used this lane in another heat
-    $lane_penalty = 0;
-    for ($h = 0; $h < $this->nheats; ++$h) {
-      if ($h == $gap_heat || $h == $source_heat) continue;
-      if ($this->race_chart[$h] === null) continue;
-      if ($this->race_chart[$h][$gap_lane] == $candidate_racerid) {
-        $lane_penalty += 200;
-      }
-    }
-
-    return $proximity + $consecutive_penalty + $lane_penalty;
-  }
-
-  // Check and record fairness warnings for a pull-forward move.
-  // Emits a 'consecutive' warning for true back-to-back placements, and a
-  // 'gap-too-tight' warning for placements within the per-class rest window.
-  private function check_pull_forward_warnings($racerid, $placed_heat) {
-    $window = $this->min_heat_gap > 0 ? $this->min_heat_gap : 2;
-    $closest = null;  // smallest |distance| to another appearance of this racer
-    $closest_heat = null;
-    for ($d = 1; $d < $window; ++$d) {
-      foreach (array($placed_heat - $d, $placed_heat + $d) as $h) {
-        if ($h < 0 || $h >= $this->nheats) continue;
-        if ($this->race_chart[$h] === null) continue;
-        if (in_array($racerid, $this->race_chart[$h], true)) {
-          if ($closest === null || $d < $closest) {
-            $closest = $d;
-            $closest_heat = $h;
-          }
-        }
-      }
-    }
-    if ($closest === null) return;
-
-    if ($closest == 1) {
-      // Preserve the existing 'consecutive' warning shape that the UI already
-      // renders, so the no-gap-config (min_heat_gap=0) case is byte-identical.
-      $this->pull_forward_warnings[] = array(
-        'type' => 'consecutive',
-        'racerid' => $racerid,
-        'heats' => array(
-          min($placed_heat, $closest_heat) + 1,
-          max($placed_heat, $closest_heat) + 1,
-        )
-      );
-    } else if ($this->min_heat_gap > 0) {
-      // Gap is inside the window but not back-to-back.
-      $this->pull_forward_warnings[] = array(
-        'type' => 'gap-too-tight',
-        'racerid' => $racerid,
-        'gap' => $closest,
-        'min_heat_gap' => $this->min_heat_gap,
-        'heats' => array(
-          min($placed_heat, $closest_heat) + 1,
-          max($placed_heat, $closest_heat) + 1,
-        )
-      );
-    }
   }
 
   // Get a snapshot of the current unraced chart entries for undo purposes.

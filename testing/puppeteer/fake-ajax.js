@@ -12,6 +12,8 @@ var fakeAjax = {
   _timeout_id: false,  // The id for a pending timeout that will
                        // fail the promise if not fulfilled in time
 
+  _exposed_on: new WeakSet(),  // pages that already have the onAjax binding
+
   _debugging: false,
   setDebugging: function(d) { this._debugging = d; },
 
@@ -35,9 +37,15 @@ var fakeAjax = {
       };
     });
 
-    await page.exposeFunction('onAjax', (url, config) => {
-      return fakeAjax.onAjax(url, config);
-    });
+    // A binding can only be exposed once per page (puppeteer throws on a
+    // second attempt), and it survives uninstallOn(), so a test that installs,
+    // uninstalls and installs again must not expose it twice.
+    if (!fakeAjax._exposed_on.has(page)) {
+      await page.exposeFunction('onAjax', (url, config) => {
+        return fakeAjax.onAjax(url, config);
+      });
+      fakeAjax._exposed_on.add(page);
+    }
   },
 
   uninstallOn: async function(page) {

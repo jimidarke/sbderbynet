@@ -102,6 +102,129 @@ var cleanProposal = {
   }
 };
 
+// A proposal as the server sends it today: besides the move list it carries
+// the per-lane summary, the next heats after the change, and the exact kiosk
+// announcement. This is what pull-forward.php renders.
+var laneProposal = {
+  outcome: {code: 'success'},
+  proposal: {
+    dropout: {racerid: 20, name: 'Bob Smith', carnumber: '420', gaps_created: 2},
+    moves: [
+      {gap_heat: 5, gap_lane: 2, pulled_racerid: 17, racer_name: 'Justin Lee',
+       carnumber: '435', source_heat: 6, source_lane: 2},
+      {gap_heat: 6, gap_lane: 2, pulled_racerid: 31, racer_name: 'Alex Chen',
+       carnumber: '445', source_heat: 7, source_lane: 2},
+      {gap_heat: 8, gap_lane: 3, pulled_racerid: 44, racer_name: 'Kim Park',
+       carnumber: '450', source_heat: 9, source_lane: 3}
+    ],
+    trailing_byes: [{heat: 7, lane: 2}, {heat: 9, lane: 3}],
+    warnings: [
+      {type: 'consecutive', racerid: 17, racer_name: 'Justin Lee', carnumber: '435',
+       heats: [4, 5], gap: 1, min_heat_gap: 3, placed_heat: 5, other_heat: 4}
+    ],
+    heats_affected: 5,
+    lanes: [
+      {lane: 1, changed: false},
+      {lane: 2, changed: true, from_heat: 5, carts: 2, shift_min: 1, shift_max: 1,
+       next_up: {racerid: 17, to_heat: 5, from_heat: 6,
+                 racer_name: 'Justin Lee', carnumber: '435'}},
+      {lane: 3, changed: true, from_heat: 8, carts: 1, shift_min: 1, shift_max: 1,
+       next_up: {racerid: 44, to_heat: 8, from_heat: 9,
+                 racer_name: 'Kim Park', carnumber: '450'}}
+    ],
+    upcoming: [
+      {heat: 5, lanes: [
+        {lane: 1, racerid: 11, racer_name: 'John Doe', carnumber: '405', changed: false, was_heat: null},
+        {lane: 2, racerid: 17, racer_name: 'Justin Lee', carnumber: '435', changed: true, was_heat: 6},
+        {lane: 3, racerid: 12, racer_name: 'Sally Brown', carnumber: '410', changed: false, was_heat: null}]},
+      {heat: 6, lanes: [
+        {lane: 1, racerid: 13, racer_name: 'Maria Diaz', carnumber: '415', changed: false, was_heat: null},
+        {lane: 2, racerid: 31, racer_name: 'Alex Chen', carnumber: '445', changed: true, was_heat: 7},
+        {lane: 3, racerid: 14, racer_name: 'Derek Olsen', carnumber: '425', changed: false, was_heat: null}]},
+      {heat: 7, lanes: [
+        {lane: 1, racerid: 15, racer_name: 'Pat Quinn', carnumber: '430', changed: false, was_heat: null},
+        {lane: 2, racerid: null, changed: true},
+        {lane: 3, racerid: 16, racer_name: 'Lisa Wong', carnumber: '440', changed: false, was_heat: null}]}
+    ],
+    current_heat: 5,
+    touches_current_heat: true,
+    blocked: [],
+    removed_heats: [],
+    undo_until_heat: 5,
+    announcement: 'Lane 2: roll forward one spot from Heat 5 (#0435 now Heat 5). ' +
+                  'Lane 3: roll forward one spot from Heat 8 (#0450 now Heat 8).'
+  }
+};
+
+// A withdrawal with one run left in each lane, a few heats away: every lane
+// rolls forward, the last heat is removed, nothing to flag, and none of the
+// heats about to race changes.
+var quietLaneProposal = {
+  outcome: {code: 'success'},
+  proposal: {
+    dropout: {racerid: 31, name: 'Kim Park', carnumber: '450', gaps_created: 3},
+    moves: [
+      {gap_heat: 7, gap_lane: 1, pulled_racerid: 17, racer_name: 'Justin Lee',
+       carnumber: '435', source_heat: 8, source_lane: 1},
+      {gap_heat: 8, gap_lane: 2, pulled_racerid: 20, racer_name: 'Bob Smith',
+       carnumber: '420', source_heat: 9, source_lane: 2},
+      {gap_heat: 8, gap_lane: 1, pulled_racerid: 13, racer_name: 'Maria Diaz',
+       carnumber: '415', source_heat: 9, source_lane: 1}
+    ],
+    trailing_byes: [],
+    warnings: [],
+    heats_affected: 3,
+    lanes: [
+      {lane: 1, changed: true, from_heat: 7, carts: 2, shift_min: 1, shift_max: 1,
+       next_up: {racerid: 17, to_heat: 7, from_heat: 8,
+                 racer_name: 'Justin Lee', carnumber: '435'}},
+      {lane: 2, changed: true, from_heat: 8, carts: 1, shift_min: 1, shift_max: 1,
+       next_up: {racerid: 20, to_heat: 8, from_heat: 9,
+                 racer_name: 'Bob Smith', carnumber: '420'}},
+      {lane: 3, changed: false}
+    ],
+    upcoming: [
+      {heat: 3, lanes: [
+        {lane: 1, racerid: 11, racer_name: 'John Doe', carnumber: '405', changed: false, was_heat: null},
+        {lane: 2, racerid: 12, racer_name: 'Sally Brown', carnumber: '410', changed: false, was_heat: null},
+        {lane: 3, racerid: 14, racer_name: 'Derek Olsen', carnumber: '425', changed: false, was_heat: null}]},
+      {heat: 4, lanes: [
+        {lane: 1, racerid: 15, racer_name: 'Pat Quinn', carnumber: '430', changed: false, was_heat: null},
+        {lane: 2, racerid: 16, racer_name: 'Lisa Wong', carnumber: '440', changed: false, was_heat: null},
+        {lane: 3, racerid: 44, racer_name: 'Sam Lin', carnumber: '455', changed: false, was_heat: null}]}
+    ],
+    current_heat: 3,
+    touches_current_heat: false,
+    blocked: [],
+    removed_heats: [9],
+    undo_until_heat: 7,
+    announcement: 'Lane 1: roll forward one spot from Heat 7 (#0435 now Heat 7). ' +
+                  'Lane 2: roll forward one spot from Heat 8 (#0420 now Heat 8).'
+  }
+};
+
+// The last kid left in the heat at the start line withdraws: nobody moves,
+// that heat is removed, and applying stops racing.
+var lastKidProposal = {
+  outcome: {code: 'success'},
+  proposal: {
+    dropout: {racerid: 17, name: 'Justin Lee', carnumber: '435', gaps_created: 1},
+    moves: [],
+    trailing_byes: [],
+    warnings: [],
+    heats_affected: 0,
+    lanes: [{lane: 1, changed: false}, {lane: 2, changed: false}, {lane: 3, changed: false}],
+    upcoming: [],
+    current_heat: 9,
+    touches_current_heat: true,
+    stops_racing: true,
+    blocked: [],
+    removed_heats: [9],
+    undo_until_heat: 9,
+    announcement: ''
+  }
+};
+
 // Minimal poll JSON to set up coordinator page state
 var basePollJson = {
   "current-heat": {
@@ -128,7 +251,9 @@ var basePollJson = {
   ],
   "timer-state": {"lanes": 3, "last_contact": 1526246081, "state": 3,
                   "icon": "img/status/ok.png", "message": "Staging",
-                  "remote-start": false},
+                  "remote-start": false,
+                  // coordinator-poll.js maps over this unconditionally
+                  "timers": []},
   "replay-state": {"last_contact": 0, "state": 1,
                    "icon": "img/status/not_connected.png",
                    "connected": false, "message": "NOT CONNECTED"},
@@ -207,7 +332,7 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
   assert.equal('Bob Smith', dropoutName);
 
   var dropoutCar = await page.$eval('#pf-dropout-carnumber', el => el.textContent);
-  assert.equal('#420', dropoutCar);
+  assert.equal('#0420', dropoutCar);
 
   var gapsCount = await page.$eval('#pf-gaps-count', el => el.textContent);
   assert.equal('2', gapsCount);
@@ -226,11 +351,11 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
   assert.equal(2, moveRows.length);
   assert.equal('Heat 5', moveRows[0][0]);
   assert.equal('Lane 2', moveRows[0][1]);
-  assert.equal('Justin Lee (#435)', moveRows[0][2]);
+  assert.equal('Justin Lee (#0435)', moveRows[0][2]);
   assert.equal('Heat 7', moveRows[0][3]);
   assert.equal('Heat 7', moveRows[1][0]);
   assert.equal('Lane 1', moveRows[1][1]);
-  assert.equal('Alex Chen (#445)', moveRows[1][2]);
+  assert.equal('Alex Chen (#0445)', moveRows[1][2]);
   assert.equal('Heat 9', moveRows[1][3]);
 
   // Check trailing byes visible
@@ -531,9 +656,9 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
       window._origConfirm = window.confirm;
       window.confirm = function() { return true; };
 
-      var origReload = location.reload;
-      location.reload = function() {};
-
+      // Capture the request and stop there. The success handler would call
+      // location.reload(), which a page cannot stub in current Chrome, and a
+      // real reload would throw away the page state the later tests rely on.
       $.ajax = function(url, config) {
         resolve({
           url: url,
@@ -541,8 +666,6 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
           action: config.data.action,
           roundid: config.data.roundid
         });
-        config.success({outcome: {code: 'success'}});
-        location.reload = origReload;
         window.confirm = window._origConfirm;
       };
 
@@ -701,7 +824,8 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
     return {
       hasEmpty: $('.pf-empty-state').length > 0,
       hasRoster: $('#pf-roster .pf-racer-row').length > 0,
-      hasActions: !$('#pf-actions').hasClass('hidden'),
+      // The empty-state page has no action bar at all.
+      hasActions: $('#pf-actions').length > 0 && !$('#pf-actions').hasClass('hidden'),
     };
   });
   // Either the empty state is shown OR a roster is shown — never both.
@@ -756,7 +880,7 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
   });
   assert.equal(3, rowOrder.length);
   // Roster passed in already car-sorted (server orders); JS preserves order.
-  assert.equal('#435', rowOrder[0].car);
+  assert.equal('#0435', rowOrder[0].car);
   assert.equal('Justin Lee', rowOrder[0].name);
   assert.includes('4', rowOrder[0].badge);
 
@@ -775,7 +899,7 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
       };
       $('#pf-roster .pf-racer-row[data-racerid="20"]').trigger('click');
     });
-  }, sampleProposal);
+  }, laneProposal);
 
   assert.equal('action.php', dryRunCall.url);
   assert.equal('schedule.pullforward', dryRunCall.action);
@@ -785,26 +909,78 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
 
   // Preview should now be rendered, action bar visible, row marked selected.
   var previewState = await page.evaluate(() => {
+    var texts = function(sel) {
+      var out = [];
+      $(sel).each(function() { out.push($(this).text().replace(/\s+/g, ' ').trim()); });
+      return out;
+    };
     return {
       previewShown: !$('#pf-preview').hasClass('hidden'),
       actionsShown: !$('#pf-actions').hasClass('hidden'),
       selected: $('#pf-roster .pf-racer-row.pf-selected').attr('data-racerid'),
-      moveRows: $('#pf-preview .pf-moves-table tbody tr').length,
-      hasByesSection: $('#pf-preview .pf-byes').length > 0,
-      hasWarningsSection: $('#pf-preview .pf-warnings').length > 0,
-      hasSideEffectNote: $('#pf-preview .pf-side-effect-note').length > 0,
-      dropoutText: $('#pf-preview .pf-dropout-line').text()
+      dropoutText: $('#pf-preview .pf-dropout-line').text(),
+      // Tell staging: one row per lane
+      laneRows: texts('#pf-preview .pf-lanes .pf-lane-row'),
+      changedLaneRows: $('#pf-preview .pf-lanes .pf-lane-row.pf-lane-changed').length,
+      lanesText: $('#pf-preview .pf-lanes').text(),
+      // Heads up
+      headsUp: texts('#pf-preview .pf-headsup li'),
+      // Next heats grid
+      gridRows: $('#pf-preview .pf-upcoming-table tbody tr').length,
+      currentRows: $('#pf-preview .pf-upcoming-table tbody tr.pf-upcoming-current').length,
+      changedCells: texts('#pf-preview .pf-upcoming-table td.pf-cell-changed'),
+      // End of the round
+      byesText: $('#pf-preview .pf-byes').text(),
+      // The full list is there, but folded away
+      allChangesOpen: $('#pf-preview details.pf-all-changes').prop('open'),
+      moveRows: $('#pf-preview details.pf-all-changes .pf-moves-table tbody tr').length,
+      // What Apply + Announce will put on the kiosks
+      announcement: $('#pf-preview .pf-announcement-text').text(),
+      noteText: $('#pf-preview .pf-side-effect-note').text()
     };
   });
   assert.equal(true, previewState.previewShown);
   assert.equal(true, previewState.actionsShown);
   assert.equal('20', previewState.selected);
-  assert.equal(2, previewState.moveRows);
-  assert.equal(true, previewState.hasByesSection);
-  assert.equal(true, previewState.hasWarningsSection);
-  assert.equal(true, previewState.hasSideEffectNote);
   assert.includes('Bob Smith', previewState.dropoutText);
-  assert.includes('420', previewState.dropoutText);
+  assert.includes('0420', previewState.dropoutText);
+
+  assert.equal(3, previewState.laneRows.length);
+  assert.equal(2, previewState.changedLaneRows);
+  assert.includes('Lane 1', previewState.laneRows[0]);
+  assert.includes('no change', previewState.laneRows[0]);
+  assert.includes('Lane 2', previewState.laneRows[1]);
+  assert.includes('rolls forward one spot from Heat 5', previewState.laneRows[1]);
+  assert.includes('#0435 is now in Heat 5', previewState.laneRows[1]);
+  assert.includes('2 carts race one heat sooner', previewState.laneRows[1]);
+  assert.includes('1 cart races one heat sooner', previewState.laneRows[2]);
+  assert.includes('Nobody changes lanes', previewState.lanesText);
+
+  // Two things to flag: a kid who has only just raced, and a change to the
+  // heat that is at the start line right now.
+  assert.equal(2, previewState.headsUp.length);
+  assert.includes('Heat 5 is at the start line now', previewState.headsUp[0]);
+  assert.includes('#0435', previewState.headsUp[1]);
+  assert.includes('Justin Lee', previewState.headsUp[1]);
+  assert.includes('Heat 4', previewState.headsUp[1]);
+  assert.includes('may not be back up the hill', previewState.headsUp[1]);
+
+  assert.equal(3, previewState.gridRows);
+  assert.equal(1, previewState.currentRows);
+  assert.equal(3, previewState.changedCells.length);  // two moved, one now empty
+  assert.includes('#0435', previewState.changedCells[0]);
+  assert.includes('was Heat 6', previewState.changedCells[0]);
+  assert.includes('empty', previewState.changedCells[2]);
+
+  assert.includes('Heat 7', previewState.byesText);
+  assert.includes('Lane 2', previewState.byesText);
+  assert.includes('Heat 9', previewState.byesText);
+
+  assert.equal(false, previewState.allChangesOpen);
+  assert.equal(3, previewState.moveRows);
+
+  assert.equal(laneProposal.proposal.announcement, previewState.announcement);
+  assert.includes('Undo works until Heat 5 is raced', previewState.noteText);
 
   console.log("  PASS");
 
@@ -816,24 +992,79 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
       config.success(response);
     };
     $('#pf-roster .pf-racer-row[data-racerid="31"]').trigger('click');
-  }, cleanProposal);
+  }, quietLaneProposal);
 
   var afterReselect = await page.evaluate(() => {
     return {
       selected: $('#pf-roster .pf-racer-row.pf-selected').attr('data-racerid'),
       selectedCount: $('#pf-roster .pf-racer-row.pf-selected').length,
       dropoutText: $('#pf-preview .pf-dropout-line').text(),
-      moveRows: $('#pf-preview .pf-moves-table tbody tr').length,
-      hasByesSection: $('#pf-preview .pf-byes').length > 0,
-      hasWarningsSection: $('#pf-preview .pf-warnings').length > 0
+      laneRows: $('#pf-preview .pf-lanes .pf-lane-row').length,
+      changedLaneRows: $('#pf-preview .pf-lanes .pf-lane-row.pf-lane-changed').length,
+      hasHeadsUp: $('#pf-preview .pf-headsup').length > 0,
+      hasGrid: $('#pf-preview .pf-upcoming-table').length > 0,
+      noChangeText: $('#pf-preview .pf-upcoming-nochange').text(),
+      byesText: $('#pf-preview .pf-byes').text(),
+      moveRows: $('#pf-preview details.pf-all-changes .pf-moves-table tbody tr').length,
+      noteText: $('#pf-preview .pf-side-effect-note').text()
     };
   });
   assert.equal('31', afterReselect.selected);
   assert.equal(1, afterReselect.selectedCount);
   assert.includes('Kim Park', afterReselect.dropoutText);
-  assert.equal(1, afterReselect.moveRows);
-  assert.equal(false, afterReselect.hasByesSection);
-  assert.equal(false, afterReselect.hasWarningsSection);
+  assert.equal(3, afterReselect.laneRows);
+  assert.equal(2, afterReselect.changedLaneRows);
+  // Nothing to flag, so no heads-up block at all.
+  assert.equal(false, afterReselect.hasHeadsUp);
+  // None of the heats about to race changes: say so instead of drawing a grid.
+  assert.equal(false, afterReselect.hasGrid);
+  assert.includes('No change to Heats 3-4', afterReselect.noChangeText);
+  // The emptied last heat is reported as removed, not as empty lanes.
+  assert.includes('Heat 9 is removed', afterReselect.byesText);
+  assert.includes('ends at Heat 8', afterReselect.byesText);
+  assert.equal(3, afterReselect.moveRows);
+  assert.includes('Undo works until Heat 7 is raced', afterReselect.noteText);
+
+  console.log("  PASS");
+
+  // ---- Test 15b: the heat at the start line is itself removed ----
+  console.log("Test 15b: Removing the heat at the start line is spelled out");
+
+  await page.evaluate(function(response) {
+    $.ajax = function(url, config) {
+      config.success(response);
+    };
+    $('#pf-roster .pf-racer-row[data-racerid="17"]').trigger('click');
+  }, lastKidProposal);
+
+  var lastKid = await page.evaluate(() => {
+    var texts = function(sel) {
+      var out = [];
+      $(sel).each(function() { out.push($(this).text().replace(/\s+/g, ' ').trim()); });
+      return out;
+    };
+    return {
+      stagingText: $('#pf-preview .pf-lanes').text(),
+      headsUp: texts('#pf-preview .pf-headsup li'),
+      byesText: $('#pf-preview .pf-byes').text(),
+      hasGrid: $('#pf-preview .pf-upcoming').length > 0,
+      hasAllChanges: $('#pf-preview .pf-all-changes').length > 0,
+      hasAnnouncement: $('#pf-preview .pf-announcement').length > 0,
+      actionsShown: !$('#pf-actions').hasClass('hidden')
+    };
+  });
+  // Nothing for staging to do, and no talk of empty lanes: the heat is gone.
+  assert.includes('No carts need to move', lastKid.stagingText);
+  assert.equal(false, /empty lanes/.test(lastKid.stagingText));
+  assert.equal(1, lastKid.headsUp.length);
+  assert.includes('Heat 9 is at the start line now and nobody is left in it', lastKid.headsUp[0]);
+  assert.includes('racing stops', lastKid.headsUp[0]);
+  assert.includes('Heat 9 is removed', lastKid.byesText);
+  assert.includes('ends at Heat 8', lastKid.byesText);
+  assert.equal(false, lastKid.hasGrid);
+  assert.equal(false, lastKid.hasAllChanges);
+  assert.equal(false, lastKid.hasAnnouncement);
+  assert.equal(true, lastKid.actionsShown);
 
   console.log("  PASS");
 
@@ -860,146 +1091,118 @@ puppeteer.launch({devtools: debugging, slowMo: 200}).then(async browser => {
 
   console.log("  PASS");
 
+  // Tests 17-19 end with the page navigating away. A page cannot stub
+  // window.location, so let it navigate and read where it went off the
+  // navigation request itself.
+  function nextNavigationUrl() {
+    return new Promise(function(resolve) {
+      var onRequest = function(request) {
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+          page.off('request', onRequest);
+          resolve(request.url());
+        }
+      };
+      page.on('request', onRequest);
+    });
+  }
+
+  // Load pull-forward.php with one known racer and select them, answering the
+  // dry-run with `proposal`.
+  async function openPageAndSelectRacer20(proposal) {
+    await page.goto(root + '/pull-forward.php');
+    await page.evaluate(function(response) {
+      g_pf_has_active_round = true;
+      g_pf_roster = [
+        {racerid: 20, firstname: 'Bob', lastname: 'Smith', carnumber: '420', carname: '', unraced_heats: 2}
+      ];
+      g_pf_roundid = 5;
+      $('#pf-roster').empty();
+      $('#pf-page .pf-empty-state').remove();
+      if ($('#pf-roster').length === 0) {
+        $('body').append('<div id="pf-page"><div id="pf-roster"></div>' +
+          '<div id="pf-preview" class="hidden"></div>' +
+          '<div id="pf-error" class="hidden"></div>' +
+          '<div id="pf-actions" class="pf-actions hidden">' +
+            '<input type="button" class="pf-btn pf-btn-apply" value="Apply" onclick="pfApply(false);"/>' +
+            '<input type="button" class="pf-btn pf-btn-announce" value="Apply + Announce" onclick="pfApply(true);"/>' +
+            '<input type="button" class="pf-btn pf-btn-discard" value="Discard" onclick="pfDiscard();"/>' +
+          '</div></div>');
+      }
+      renderRoster();
+      $.ajax = function(url, config) { config.success(response); };
+      $('#pf-roster .pf-racer-row[data-racerid="20"]').trigger('click');
+    }, proposal);
+  }
+
+  // Tap an action-bar button, capture the request it sends, then answer it
+  // with success and report where the page went.
+  async function tapAndFollow(buttonSelector) {
+    var request = await page.evaluate(function(sel) {
+      window._pfSent = null;
+      $.ajax = function(url, config) { window._pfSent = config; };
+      $(sel).trigger('click');
+      var d = window._pfSent.data;
+      return {action: d.action, roundid: d.roundid, dropout_racerid: d.dropout_racerid,
+              dry_run: d['dry-run'], send_broadcast: d.send_broadcast};
+    }, buttonSelector);
+
+    var wentTo = nextNavigationUrl();
+    await Promise.all([
+      page.waitForNavigation(),
+      page.evaluate(function() {
+        setTimeout(function() { window._pfSent.success({outcome: {code: 'success'}}); }, 0);
+      })
+    ]);
+    return {request: request, wentTo: await wentTo};
+  }
+
   // ---- Test 17: Apply commits without broadcast and redirects ----
   console.log("Test 17: Apply commits with send_broadcast=0 and redirects with pf_committed=1");
 
-  // Re-select a racer to enable the action bar.
-  await page.evaluate(function(response) {
-    $.ajax = function(url, config) { config.success(response); };
-    $('#pf-roster .pf-racer-row[data-racerid="20"]').trigger('click');
-  }, sampleProposal);
+  await openPageAndSelectRacer20(laneProposal);
+  var applied = await tapAndFollow('.pf-btn-apply');
 
-  var applyCall = await page.evaluate(function() {
-    return new Promise(function(resolve) {
-      var capturedHref = null;
-      // Stub window.location assignment to a sentinel object that records href
-      var fakeLoc = {};
-      Object.defineProperty(fakeLoc, 'href', {
-        set: function(v) { capturedHref = v; resolve({captured: capturedHref, ajax: window._pfApplyAjax}); }
-      });
-      try { window.location = fakeLoc; } catch (e) { /* read-only in some envs */ }
-
-      $.ajax = function(url, config) {
-        window._pfApplyAjax = {
-          action: config.data.action,
-          roundid: config.data.roundid,
-          dropout_racerid: config.data.dropout_racerid,
-          dry_run: config.data['dry-run'],
-          send_broadcast: config.data.send_broadcast
-        };
-        // The success handler does `window.location = '...';` which triggers
-        // the setter above and resolves the promise.
-        config.success({outcome: {code: 'success'}});
-      };
-
-      $('.pf-btn-apply').trigger('click');
-    });
-  });
-
-  assert.equal('schedule.pullforward', applyCall.ajax.action);
-  assert.equal(5, applyCall.ajax.roundid);
-  assert.equal(20, applyCall.ajax.dropout_racerid);
-  assert.equal(0, applyCall.ajax.dry_run);
-  assert.equal(0, applyCall.ajax.send_broadcast);
-  assert.includes('coordinator.php', applyCall.captured);
-  assert.includes('pf_committed=1', applyCall.captured);
+  assert.equal('schedule.pullforward', applied.request.action);
+  assert.equal(5, applied.request.roundid);
+  assert.equal(20, applied.request.dropout_racerid);
+  assert.equal(0, applied.request.dry_run);
+  assert.equal(0, applied.request.send_broadcast);
+  assert.includes('coordinator.php', applied.wentTo);
+  assert.includes('pf_committed=1', applied.wentTo);
 
   console.log("  PASS");
 
   // ---- Test 18: Apply + Announce sends send_broadcast=1 ----
   console.log("Test 18: Apply + Announce sends send_broadcast=1");
 
-  // Reload the test scaffold so window.location is fresh.
-  await page.goto(root + '/pull-forward.php');
-  await page.evaluate(function() {
-    g_pf_has_active_round = true;
-    g_pf_roster = [
-      {racerid: 20, firstname: 'Bob', lastname: 'Smith', carnumber: '420', carname: '', unraced_heats: 2}
-    ];
-    g_pf_roundid = 5;
-    $('#pf-roster').empty();
-    $('#pf-page .pf-empty-state').remove();
-    if ($('#pf-roster').length === 0) {
-      $('body').append('<div id="pf-page"><div id="pf-roster"></div>' +
-        '<div id="pf-preview" class="hidden"></div>' +
-        '<div id="pf-error" class="hidden"></div>' +
-        '<div id="pf-actions" class="pf-actions hidden">' +
-          '<input type="button" class="pf-btn pf-btn-apply" value="Apply"/>' +
-          '<input type="button" class="pf-btn pf-btn-announce" value="Apply + Announce"/>' +
-          '<input type="button" class="pf-btn pf-btn-discard" value="Discard"/>' +
-        '</div></div>');
-    }
-    renderRoster();
-  });
+  await openPageAndSelectRacer20(laneProposal);
+  var announced = await tapAndFollow('.pf-btn-announce');
 
-  var announceCall = await page.evaluate(function(response) {
-    return new Promise(function(resolve) {
-      // First the dry-run for selection
-      $.ajax = function(url, config) { config.success(response); };
-      $('#pf-roster .pf-racer-row[data-racerid="20"]').trigger('click');
-
-      // Then capture the apply call
-      var fakeLoc = {};
-      Object.defineProperty(fakeLoc, 'href', {
-        set: function(v) { resolve({captured: v, sb: window._sb}); }
-      });
-      try { window.location = fakeLoc; } catch (e) {}
-
-      $.ajax = function(url, config) {
-        window._sb = config.data.send_broadcast;
-        config.success({outcome: {code: 'success'}});
-      };
-      $('.pf-btn-announce').trigger('click');
-    });
-  }, sampleProposal);
-
-  assert.equal(1, announceCall.sb);
+  assert.equal('schedule.pullforward', announced.request.action);
+  assert.equal(0, announced.request.dry_run);
+  assert.equal(1, announced.request.send_broadcast);
+  assert.includes('pf_committed=1', announced.wentTo);
 
   console.log("  PASS");
 
   // ---- Test 19: Discard returns to coordinator with no AJAX ----
   console.log("Test 19: Discard returns to coordinator without committing");
 
-  await page.goto(root + '/pull-forward.php');
-  await page.evaluate(function() {
-    g_pf_has_active_round = true;
-    g_pf_roster = [
-      {racerid: 20, firstname: 'Bob', lastname: 'Smith', carnumber: '420', carname: '', unraced_heats: 2}
-    ];
-    g_pf_roundid = 5;
-    $('#pf-roster').empty();
-    $('#pf-page .pf-empty-state').remove();
-    if ($('#pf-roster').length === 0) {
-      $('body').append('<div id="pf-page"><div id="pf-roster"></div>' +
-        '<div id="pf-preview" class="hidden"></div>' +
-        '<div id="pf-error" class="hidden"></div>' +
-        '<div id="pf-actions" class="pf-actions hidden">' +
-          '<input type="button" class="pf-btn pf-btn-apply" value="Apply"/>' +
-          '<input type="button" class="pf-btn pf-btn-announce" value="Apply + Announce"/>' +
-          '<input type="button" class="pf-btn pf-btn-discard" value="Discard"/>' +
-        '</div></div>');
-    }
-    renderRoster();
+  await openPageAndSelectRacer20(laneProposal);
+  var discardedTo = nextNavigationUrl();
+  var discardNavigation = page.waitForNavigation();
+  var ajaxCalledOnDiscard = await page.evaluate(function() {
+    var ajaxCalled = false;
+    $.ajax = function() { ajaxCalled = true; };
+    $('.pf-btn-discard').trigger('click');
+    return ajaxCalled;
   });
+  await discardNavigation;
+  var discardUrl = await discardedTo;
 
-  var discardResult = await page.evaluate(function() {
-    return new Promise(function(resolve) {
-      var ajaxCalled = false;
-      $.ajax = function() { ajaxCalled = true; };
-
-      var fakeLoc = {};
-      Object.defineProperty(fakeLoc, 'href', {
-        set: function(v) { resolve({captured: v, ajaxCalled: ajaxCalled}); }
-      });
-      try { window.location = fakeLoc; } catch (e) {}
-
-      $('.pf-btn-discard').trigger('click');
-    });
-  });
-
-  assert.equal(false, discardResult.ajaxCalled);
-  assert.includes('coordinator.php', discardResult.captured);
-  assert.equal(false, /pf_committed/.test(discardResult.captured));
+  assert.equal(false, ajaxCalledOnDiscard);
+  assert.includes('coordinator.php', discardUrl);
+  assert.equal(false, /pf_committed/.test(discardUrl));
 
   console.log("  PASS");
 

@@ -10,6 +10,7 @@ Ladder:
   2. Planner determinism: same seed twice -> identical results.
   3. Planner tie injection really produces an exact tie at the cutoff.
   4. Different seeds -> different times (sanity).
+  5. Verifier: a pull-forward move that changes lanes fails the run.
 """
 
 import os
@@ -20,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib.oracle import Oracle, aggregate, competition_ranks   # noqa: E402
 from lib.planner import DNF, Planner                          # noqa: E402
 from lib.util import DNF_TIME, load_json, scores_equal        # noqa: E402
+from lib import verifier                                      # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAILURES = []
@@ -179,10 +181,48 @@ def test_planner():
           f"{len(dnfs)}/45 runs")
 
 
+def pf_log_entry(dropout, moves):
+    """One pullforward_log entry, shaped as the orchestrator records it."""
+    proposal = {"dropout": {"racerid": dropout}, "moves": moves,
+                "trailing_byes": [], "warnings": [], "heats_affected": 0}
+    return {"classid": 1, "roundid": 1, "dropout": dropout,
+            "dry_run": proposal, "applied": proposal, "undone_once": False}
+
+
+def pf_move(racerid, gap_heat, gap_lane, source_heat, source_lane):
+    return {"pulled_racerid": racerid, "gap_heat": gap_heat,
+            "gap_lane": gap_lane, "source_heat": source_heat,
+            "source_lane": source_lane}
+
+
+def test_verifier_pullforward_lanes():
+    print("== verifier: pull-forward moves stay in their lane ==")
+    # Carts queue in lane rows and can only roll straight ahead.
+    same_lane = {"pullforward_log": [
+        pf_log_entry(23, [pf_move(31, 5, 2, 6, 2), pf_move(40, 6, 2, 7, 2)]),
+        pf_log_entry(55, []),
+    ]}
+    result = verifier._check_pullforward_lanes(same_lane)
+    check("all moves in lane -> ok", result.ok, result.details)
+
+    crossing = {"pullforward_log": [
+        pf_log_entry(23, [pf_move(31, 5, 2, 6, 2), pf_move(40, 6, 2, 7, 3)]),
+    ]}
+    result = verifier._check_pullforward_lanes(crossing)
+    check("a move that changes lanes -> fails", not result.ok, result.details)
+    check("failure names the racer and both lanes",
+          any("racer 40" in d and "lane 3" in d and "lane 2" in d
+              for d in result.details), result.details)
+
+    result = verifier._check_pullforward_lanes({"mode": "fast"})
+    check("no pull-forwards in the run -> ok", result.ok, result.details)
+
+
 if __name__ == "__main__":
     test_primitives()
     test_micro6()
     test_planner()
+    test_verifier_pullforward_lanes()
     print()
     if FAILURES:
         print(f"SELFTEST FAILED: {len(FAILURES)} failure(s): {FAILURES}")

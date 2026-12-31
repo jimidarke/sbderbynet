@@ -9,6 +9,10 @@ require_once('inc/events.inc');
 // so the dispatcher overwrites our outcome with "unrecognized". Fall through
 // to end-of-file via if/else-if/else instead.
 
+// How many upcoming heats the Apply screen shows: roughly what is lined up in
+// the staging area at any one time.
+define('PULL_FORWARD_UPCOMING_HEATS', 6);
+
 $roundid          = isset($_POST['roundid'])         ? intval($_POST['roundid'])         : 0;
 $dropout_racerid  = isset($_POST['dropout_racerid']) ? intval($_POST['dropout_racerid']) : 0;
 $dry_run          = isset($_POST['dry-run'])         && $_POST['dry-run'];
@@ -36,60 +40,131 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
     // Take a snapshot before changes for undo capability
     $snapshot_before = $adj->snapshot_unraced_chart();
 
-    // Run the pull-forward algorithm
+    // Close the gaps: each lane's queue rolls forward.  There is no
+    // squeeze_out_byes() here on purpose -- it dissolves the next heat to race
+    // and sends those racers to the back.  See inc/pull-forward-lanes.inc.
     $adj->pull_forward($dropout_racerid);
-
-    // Compress trailing byes
-    $adj->squeeze_out_byes();
 
     $moves         = $adj->get_pull_forward_moves();
     $trailing_byes = $adj->get_pull_forward_trailing_byes();
     $warnings      = $adj->get_pull_forward_warnings();
+    $blocked       = $adj->get_pull_forward_blocked();
+    $removed_heats = $adj->get_pull_forward_removed_heats();
+    $gap_heats     = $adj->get_pull_forward_gap_heats();
 
-    // Enrich moves with racer names for display
+    // Everybody in the round, looked up once.  (The dropout's rows are still in
+    // RaceChart at this point, so the dropout is included.)
+    $racers = array();
+    $pinnies = array();
+    $stmt = $db->prepare(
+      'SELECT racerid, firstname, lastname, carnumber FROM RegistrationInfo'
+      . ' WHERE racerid IN (SELECT racerid FROM RaceChart WHERE roundid = :roundid)');
+    $stmt->execute(array(':roundid' => $roundid));
+    foreach ($stmt as $row) {
+      $racers[intval($row['racerid'])] = array(
+        'racer_name' => $row['firstname'] . ' ' . $row['lastname'],
+        'carnumber'  => $row['carnumber']);
+      $pinnies[intval($row['racerid'])] = pinny_display($row['carnumber']);
+    }
+    $unknown_racer = array('racer_name' => 'Unknown', 'carnumber' => 0);
+    $with_racer = function($entry, $racerid) use (&$racers, $unknown_racer) {
+      return array_merge($entry, isset($racers[$racerid]) ? $racers[$racerid] : $unknown_racer);
+    };
+
     $enriched_moves = array();
     foreach ($moves as $move) {
-      $racer_info = read_single_row(
-        'SELECT firstname, lastname, carnumber FROM RegistrationInfo WHERE racerid = :racerid',
-        array(':racerid' => $move['pulled_racerid']),
-        PDO::FETCH_ASSOC
-      );
-      $move['racer_name'] = $racer_info ? ($racer_info['firstname'] . ' ' . $racer_info['lastname']) : 'Unknown';
-      $move['carnumber']  = $racer_info ? $racer_info['carnumber'] : 0;
-      $enriched_moves[] = $move;
+      $enriched_moves[] = $with_racer($move, $move['pulled_racerid']);
     }
-
-    // Enrich warnings with racer names
     $enriched_warnings = array();
     foreach ($warnings as $warning) {
-      $racer_info = read_single_row(
-        'SELECT firstname, lastname, carnumber FROM RegistrationInfo WHERE racerid = :racerid',
-        array(':racerid' => $warning['racerid']),
-        PDO::FETCH_ASSOC
-      );
-      $warning['racer_name'] = $racer_info ? ($racer_info['firstname'] . ' ' . $racer_info['lastname']) : 'Unknown';
-      $warning['carnumber']  = $racer_info ? $racer_info['carnumber'] : 0;
-      $enriched_warnings[] = $warning;
+      $enriched_warnings[] = $with_racer($warning, $warning['racerid']);
+    }
+    $enriched_blocked = array();
+    foreach ($blocked as $b) {
+      $enriched_blocked[] = $with_racer($b, $b['racerid']);
     }
 
-    // Get dropout racer info
-    $dropout_info = read_single_row(
-      'SELECT firstname, lastname, carnumber FROM RegistrationInfo WHERE racerid = :racerid',
-      array(':racerid' => $dropout_racerid),
-      PDO::FETCH_ASSOC
-    );
+    // Per-lane summary: what the coordinator reads out to staging.
+    $lanes = pull_forward_lane_summary(
+      $moves, intval(get_lane_count()), intval(read_raceinfo('unused-lane-mask', 0)));
+    foreach ($lanes as &$lane_entry) {
+      if ($lane_entry['changed']) {
+        $lane_entry['next_up'] = $with_racer($lane_entry['next_up'],
+                                            $lane_entry['next_up']['racerid']);
+      }
+    }
+    unset($lane_entry);
+
+    // The kiosk announcement.  Built once here so the text on the Apply screen
+    // is word for word what Apply + Announce broadcasts.
+    $announcement = pull_forward_announcement($lanes, $pinnies);
+
+    // The next few heats as they will be lined up after the change.
+    $running = get_running_round();
+    $current_heat = (isset($running['roundid']) && $running['roundid'] == $roundid)
+        ? intval($running['heat']) : null;
+    $moved_from = array();  // "heat:lane" => the heat that racer came from
+    foreach ($moves as $move) {
+      $moved_from[$move['gap_heat'] . ':' . $move['gap_lane']] = $move['source_heat'];
+    }
+    $now_empty = array();   // "heat:lane" => true
+    foreach ($trailing_byes as $bye) {
+      $now_empty[$bye['heat'] . ':' . $bye['lane']] = true;
+    }
+    // If the heat at the start line is itself removed (everyone left in it has
+    // withdrawn), there is nothing there to race: applying stops racing.
+    $stops_racing = $current_heat !== null && in_array($current_heat, $removed_heats);
+
+    $upcoming = array();
+    $chart_after = $adj->unraced_chart();
+    for ($h = ($current_heat === null ? 0 : max(0, $current_heat - 1));
+         $h < count($chart_after) && count($upcoming) < PULL_FORWARD_UPCOMING_HEATS;
+         ++$h) {
+      if ($chart_after[$h] === null) {
+        continue;  // already raced
+      }
+      $cells = array();
+      foreach ($lanes as $lane_entry) {
+        $lane = $lane_entry['lane'];
+        $racerid = $chart_after[$h][$lane - 1];
+        $key = ($h + 1) . ':' . $lane;
+        if ($racerid === null) {
+          $cells[] = array('lane' => $lane, 'racerid' => null,
+                           'changed' => isset($now_empty[$key]));
+        } else {
+          $cells[] = $with_racer(
+            array('lane' => $lane, 'racerid' => $racerid,
+                  'changed' => isset($moved_from[$key]),
+                  'was_heat' => isset($moved_from[$key]) ? $moved_from[$key] : null),
+            $racerid);
+        }
+      }
+      $upcoming[] = array('heat' => $h + 1, 'lanes' => $cells);
+    }
 
     json_out('proposal', array(
       'dropout' => array(
         'racerid'      => $dropout_racerid,
-        'name'         => $dropout_info ? ($dropout_info['firstname'] . ' ' . $dropout_info['lastname']) : 'Unknown',
-        'carnumber'    => $dropout_info ? $dropout_info['carnumber'] : 0,
+        'name'         => isset($racers[$dropout_racerid])
+                          ? $racers[$dropout_racerid]['racer_name'] : 'Unknown',
+        'carnumber'    => isset($racers[$dropout_racerid])
+                          ? $racers[$dropout_racerid]['carnumber'] : 0,
         'gaps_created' => $unraced_count
       ),
       'moves'          => $enriched_moves,
       'trailing_byes'  => $trailing_byes,
       'warnings'       => $enriched_warnings,
-      'heats_affected' => count($enriched_moves) + count($trailing_byes)
+      'heats_affected' => count($enriched_moves) + count($trailing_byes),
+      'lanes'          => $lanes,
+      'upcoming'       => $upcoming,
+      'current_heat'   => $current_heat,
+      'touches_current_heat' => $current_heat !== null && in_array($current_heat, $gap_heats),
+      'stops_racing'   => $stops_racing,
+      'blocked'        => $enriched_blocked,
+      'removed_heats'  => $removed_heats,
+      // Undo stays possible until the first changed heat is raced.
+      'undo_until_heat' => empty($gap_heats) ? null : min($gap_heats),
+      'announcement'   => $announcement
     ));
 
     if ($trace) {
@@ -104,16 +179,20 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
       if ($new_chart === null) {
         json_failure('no_changes', 'Pull-forward produced no schedule changes');
       } else {
-        // Store undo data before committing
+        // Store undo data before committing.  Every heat this touched counts:
+        // the heats the dropout left, both ends of every move, and any heat
+        // that was removed.
         write_raceinfo('pull_forward_undo', json_encode(array(
           'roundid'          => $roundid,
           'dropout_racerid'  => $dropout_racerid,
           'timestamp'        => time(),
           'snapshot_before'  => $snapshot_before,
-          'affected_heats'   => array_unique(array_merge(
+          'affected_heats'   => array_values(array_unique(array_merge(
+            $gap_heats,
             array_column($moves, 'gap_heat'),
-            array_column($moves, 'source_heat')
-          ))
+            array_column($moves, 'source_heat'),
+            $removed_heats
+          )))
         )));
 
         // Mark the dropout racer as not passed inspection (prevents re-scheduling)
@@ -124,18 +203,27 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
         update_race_chart($roundid, $new_chart, $renumbering_map);
         assign_master_heats();
 
+        // Never leave racing switched on for a heat that no longer exists.
+        // Park on the last heat the round still has, as at the end of a round.
+        if ($stops_racing) {
+          set_racing_state(false);
+          $last_heat = read_single_value(
+            'SELECT MAX(heat) FROM RaceChart WHERE roundid = :roundid',
+            array(':roundid' => $roundid));
+          if ($last_heat) {
+            set_current_heat($roundid, intval($last_heat));
+          }
+        }
+
         record_event(EVENT_PULL_FORWARD, array(
           'roundid' => $roundid,
           'racerid' => $dropout_racerid
         ));
 
-        // Send broadcast if requested
-        if ($send_broadcast && !empty($enriched_moves)) {
-          $first_move = $enriched_moves[0];
-          $broadcast_msg = $first_move['racer_name'] . ' (#' . $first_move['carnumber']
-            . ') please report to staging - moved to Heat ' . $first_move['gap_heat'];
+        // Tell the staging area, if asked and if anything actually moves.
+        if ($send_broadcast && $announcement !== '') {
           write_raceinfo('broadcast-message', json_encode(array(
-            'message'   => $broadcast_msg,
+            'message'   => $announcement,
             'duration'  => 30,
             'timestamp' => time(),
             'expires'   => time() + 30

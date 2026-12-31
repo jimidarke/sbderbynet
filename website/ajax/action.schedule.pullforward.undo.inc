@@ -42,18 +42,37 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
       json_failure('has_results', 'Cannot undo: some affected heats have already recorded results');
     } else {
       // Restore the original chart by:
-      // 1. Delete all unraced entries for this round
-      // 2. Re-insert the snapshot entries
+      // 1. Delete the entries of every heat that has not raced
+      // 2. Re-insert the snapshot entries for those same heats
+      //
+      // Heats that have raced since the pull-forward are left exactly as they
+      // are.  (They were untouched by it, or the check above would have
+      // refused.)  The snapshot still lists them, because they had not raced
+      // when it was taken; re-inserting those rows would give a raced heat a
+      // second, result-less copy of every lane.
       global $db;
+
+      $stmt = $db->prepare(
+        'SELECT DISTINCT heat FROM RaceChart WHERE roundid = :roundid'
+        . ' AND (finishtime IS NOT NULL OR finishplace IS NOT NULL)');
+      $stmt->execute(array(':roundid' => $roundid));
+      $raced_heats = array();
+      foreach ($stmt->fetchAll(PDO::FETCH_COLUMN, 0) as $raced_heat) {
+        $raced_heats[intval($raced_heat)] = true;
+      }
 
       try {
         $db->beginTransaction();
 
-        // Delete unraced entries
-        $db->prepare(
-          'DELETE FROM RaceChart WHERE roundid = :roundid'
-          . ' AND finishtime IS NULL AND finishplace IS NULL'
-        )->execute(array(':roundid' => $roundid));
+        // Delete the entries of heats that have not raced
+        $delete_sql = 'DELETE FROM RaceChart WHERE roundid = ?'
+          . ' AND finishtime IS NULL AND finishplace IS NULL';
+        if (!empty($raced_heats)) {
+          $delete_sql .= ' AND heat NOT IN ('
+            . implode(',', array_fill(0, count($raced_heats), '?')) . ')';
+        }
+        $db->prepare($delete_sql)
+           ->execute(array_merge(array($roundid), array_keys($raced_heats)));
 
         // Get classid
         $classid = read_single_value(
@@ -68,7 +87,7 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
         );
 
         foreach ($undo_data['snapshot_before'] as $entry) {
-          if ($entry['racerid'] !== null) {
+          if ($entry['racerid'] !== null && !isset($raced_heats[intval($entry['heat'])])) {
             $stmt->execute(array(
               ':roundid' => $roundid,
               ':heat'    => $entry['heat'],

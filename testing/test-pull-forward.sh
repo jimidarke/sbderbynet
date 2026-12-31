@@ -71,6 +71,18 @@ jq '.proposal.trailing_byes' testing/debug.curl
 echo "Warnings:"
 jq '.proposal.warnings' testing/debug.curl
 
+# The lane rule: a gap is only ever filled from the same lane, so nobody in
+# the staging area has to move sideways.
+jq -e '.proposal.moves | all(.gap_lane == .source_lane)' testing/debug.curl > /dev/null \
+    || test_fails "A move changes lanes"
+
+# What the Apply screen is built from.
+jq -e '.proposal | (.lanes | type == "array") and (.upcoming | type == "array")
+                   and (.announcement | type == "string")' testing/debug.curl > /dev/null \
+    || test_fails "Proposal is missing the lane summary, upcoming heats or announcement"
+jq -e '.proposal.lanes | length == 3' testing/debug.curl > /dev/null \
+    || test_fails "Lane summary should have one entry per lane"
+
 # Verify the schedule was NOT modified (dry run)
 curl_getj "action.php?query=poll.coordinator" | \
     jq -e ".rounds | map(select(.roundid==5))[0] | .heats_scheduled == $INITIAL_HEATS" \
@@ -113,23 +125,25 @@ echo "============= Test 4: Pull-forward with broadcast ============="
 curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=25&dry-run=0&send_broadcast=1" | check_jsuccess
 
 jq -e ".proposal.moves | length > 0" testing/debug.curl > /dev/null || test_fails "No moves with broadcast"
+ANNOUNCEMENT=$(jq -r '.proposal.announcement' testing/debug.curl)
+[[ "$ANNOUNCEMENT" == Lane\ * ]] || test_fails "Announcement should describe a lane, got: $ANNOUNCEMENT"
 
-# Verify the broadcast actually reaches the kiosk poll endpoint that
-# website/js/kiosk-poller.js consumes. This is the contract the rendering
-# layer depends on; if it ever silently breaks, race-day staging announcements
-# would no-op without any test catching it.
-curl_getj "action.php?query=poll.kiosk&page=welcome.kiosk"
-jq -e '.["broadcast-message"].message' testing/debug.curl > /dev/null \
-    || test_fails "Broadcast pull-forward did not surface a broadcast-message on kiosk poll"
-jq -e '.["broadcast-message"].expires > .["broadcast-message"].timestamp' testing/debug.curl > /dev/null \
+# Verify the broadcast actually reaches the kiosk poll endpoint, at the path
+# website/js/kiosk-poller.js reads (kiosk-setting.broadcast-message), and that
+# it is word for word the announcement the coordinator was shown.
+curl_getj "action.php?query=poll.kiosk&page=welcome.kiosk" > /dev/null
+jq -e --arg a "$ANNOUNCEMENT" '.["kiosk-setting"]["broadcast-message"].message == $a' \
+    testing/debug.curl > /dev/null \
+    || test_fails "Kiosk broadcast is not the announcement shown to the coordinator"
+jq -e '.["kiosk-setting"]["broadcast-message"] | .expires > .timestamp' testing/debug.curl > /dev/null \
     || test_fails "Broadcast message has invalid expires/timestamp"
 
 echo ""
 echo "============= Test 5: Edge case - racer with no unraced heats ============="
-# Try to pull-forward a racer that doesn't exist in unraced heats
-# Racer 20 was already removed, and racer 25 was just removed
-# If we try racer 20 again, it should fail
-curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=20&dry-run=1"
+# Try to pull-forward a racer who has no unraced heats left.
+# Racer 25 was just removed in Test 4, so trying again must fail.
+# (Racer 20 is no use here: Test 3's undo put them back in the schedule.)
+curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=25&dry-run=1" > /dev/null
 jq -e '.outcome.code == "no_gaps"' testing/debug.curl > /dev/null || test_fails "Expected no_gaps for already-removed racer"
 
 echo ""
@@ -139,8 +153,9 @@ echo "============= Test 6: Undo after results recorded ============="
 curl_postj action.php "action=schedule.pullforward.undo&roundid=5" 2>/dev/null || true
 curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=30&dry-run=0" | check_jsuccess
 
-# Run the next heat (which may be an affected heat)
-curl_postj action.php "action=heat.select&roundid=5&now_racing=1" | check_jsuccess
+# Run the next heat (which may be an affected heat). Pull-forward leaves
+# racing on and the current heat where it was, so there is nothing to
+# re-select first: run_heat itself fails if racing was paused or the heat moved.
 run_heat 5  3  1.0 2.0 3.0
 
 # Attempt undo - may fail if heat 3 was affected
@@ -234,6 +249,7 @@ DRY_MOVES=$(jq -c '.proposal.moves
             testing/debug.curl)
 DRY_BYES=$(jq -c '.proposal.trailing_byes' testing/debug.curl)
 DRY_WARN=$(jq -c '.proposal.warnings | map({type, racerid, heats})' testing/debug.curl)
+DRY_SCREEN=$(jq -c '.proposal | {lanes, upcoming, announcement, removed_heats, blocked}' testing/debug.curl)
 
 # Now execute and compare the proposal returned by execute (same algorithm,
 # same state, must produce byte-identical moves/byes/warnings).
@@ -243,6 +259,7 @@ EXEC_MOVES=$(jq -c '.proposal.moves
              testing/debug.curl)
 EXEC_BYES=$(jq -c '.proposal.trailing_byes' testing/debug.curl)
 EXEC_WARN=$(jq -c '.proposal.warnings | map({type, racerid, heats})' testing/debug.curl)
+EXEC_SCREEN=$(jq -c '.proposal | {lanes, upcoming, announcement, removed_heats, blocked}' testing/debug.curl)
 
 [[ "$DRY_MOVES" == "$EXEC_MOVES" ]] || test_fails \
     "Simulation drift: dry-run moves != execute moves
@@ -257,6 +274,11 @@ EXEC_WARN=$(jq -c '.proposal.warnings | map({type, racerid, heats})' testing/deb
        dry:  $DRY_WARN
        exec: $EXEC_WARN"
 
+[[ "$DRY_SCREEN" == "$EXEC_SCREEN" ]] || test_fails \
+    "Simulation drift: what the Apply screen showed != what Apply did
+       dry:  $DRY_SCREEN
+       exec: $EXEC_SCREEN"
+
 # And: each move's destination slot must actually exist in the chart now.
 # We use the heat-results query since it exposes per-heat racer assignments.
 SCHEDULE=$(curl_getj "action.php?query=poll.coordinator")
@@ -269,6 +291,151 @@ echo "$EXEC_MOVES" | jq -c '.[]' | while read -r MOVE; do
 done
 
 echo "Simulation fidelity: dry-run JSON matches execute JSON exactly."
+
+echo ""
+echo "============= Test 11: The heat that is next up stays put ============="
+# A racer with a run still to come in every lane leaves one gap per lane.
+# Each lane rolls forward, the last heat ends up empty and is dropped. The
+# heat waiting at the start line must NOT be touched, and racing must not
+# be paused.
+curl_postj action.php "action=database.purge&purge=schedules&roundid=5" | check_jsuccess
+for RACER in 5 10 15 20 25 30 35 40 45; do
+    curl_postj action.php "action=racer.pass&racer=$RACER&value=1" | check_jsuccess
+done
+curl_postj action.php "action=schedule.generate&roundid=5" | check_jsuccess
+curl_postj action.php "action=heat.select&roundid=5&now_racing=1" | check_jsuccess
+run_heat 5  1  1.0 2.0 3.0
+run_heat 5  2  1.5 2.5 3.5
+
+DROPOUT=""
+for RACER in 5 10 15 20 25 30 35 40 45; do
+    curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=$RACER&dry-run=1" > /dev/null
+    if jq -e '.proposal.dropout.gaps_created == 3' testing/debug.curl > /dev/null 2>&1; then
+        DROPOUT=$RACER
+        break
+    fi
+done
+[ -n "$DROPOUT" ] || test_fails "No racer with a run left in every lane"
+echo "Dropout with a run left in every lane: racer $DROPOUT"
+
+curl_getj "action.php?query=poll.coordinator" > /dev/null
+HEATS_BEFORE=$(jq ".rounds | map(select(.roundid==5))[0] | .heats_scheduled" testing/debug.curl)
+HEAT_BEFORE=$(jq '.["current-heat"].heat' testing/debug.curl)
+STAYING_BEFORE=$(jq -c --argjson d "$DROPOUT" \
+    '[.racers[] | select(.racerid != $d) | {lane, racerid}]' testing/debug.curl)
+
+curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=$DROPOUT&dry-run=0" | check_jsuccess
+jq -e '.proposal.moves | all(.gap_lane == .source_lane)' testing/debug.curl > /dev/null \
+    || test_fails "A move changes lanes"
+jq -e --argjson last "$HEATS_BEFORE" '.proposal.removed_heats == [$last]' testing/debug.curl > /dev/null \
+    || test_fails "The emptied last heat should be reported as removed"
+jq -e '.proposal.trailing_byes | length == 0' testing/debug.curl > /dev/null \
+    || test_fails "No empty lanes should remain when the last heat is removed"
+
+curl_getj "action.php?query=poll.coordinator" > /dev/null
+jq -e '.["current-heat"].now_racing == true' testing/debug.curl > /dev/null \
+    || test_fails "Pull-forward paused racing"
+jq -e --argjson h "$HEAT_BEFORE" '.["current-heat"].heat == $h' testing/debug.curl > /dev/null \
+    || test_fails "Pull-forward moved the current heat pointer"
+jq -e --argjson n "$HEATS_BEFORE" \
+    '.rounds | map(select(.roundid==5))[0] | .heats_scheduled == $n - 1' testing/debug.curl > /dev/null \
+    || test_fails "Round should be exactly one heat shorter"
+STAYING_AFTER=$(jq -c --argjson keep "$STAYING_BEFORE" \
+    '[.racers[] | {lane, racerid} | select(. as $r | $keep | index($r))]' testing/debug.curl)
+[[ "$STAYING_BEFORE" == "$STAYING_AFTER" ]] || test_fails \
+    "The heat at the start line lost a cart it should have kept
+       before: $STAYING_BEFORE
+       after:  $STAYING_AFTER"
+echo "Next-up heat kept its carts; racing still on; round is one heat shorter."
+
+echo ""
+echo "============= Test 12: Undo after an untouched heat has raced ============="
+# A pull-forward whose first change is a few heats away leaves the heats in
+# between untouched. Racing one of those must not stop Undo from working, and
+# Undo must not write a second set of rows for the heat that has raced.
+curl_postj action.php "action=database.purge&purge=schedules&roundid=5" | check_jsuccess
+for RACER in 5 10 15 20 25 30 35 40 45; do
+    curl_postj action.php "action=racer.pass&racer=$RACER&value=1" | check_jsuccess
+done
+curl_postj action.php "action=schedule.generate&roundid=5" | check_jsuccess
+curl_postj action.php "action=heat.select&roundid=5&now_racing=1" | check_jsuccess
+run_heat 5  1  1.0 2.0 3.0
+
+DROPOUT=""
+for RACER in 5 10 15 20 25 30 35 40 45; do
+    curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=$RACER&dry-run=1" > /dev/null
+    if jq -e '.proposal.undo_until_heat >= 4' testing/debug.curl > /dev/null 2>&1; then
+        DROPOUT=$RACER
+        break
+    fi
+done
+[ -n "$DROPOUT" ] || test_fails "No racer whose first remaining run is heat 4 or later"
+echo "Dropout whose first change is heat 4 or later: racer $DROPOUT"
+
+curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=$DROPOUT&dry-run=0" | check_jsuccess
+run_heat 5  2  1.0 2.0 3.0
+
+curl_getj "action.php?query=poll.coordinator" > /dev/null
+RUN_BEFORE_UNDO=$(jq ".rounds | map(select(.roundid==5))[0] | .heats_run" testing/debug.curl)
+
+curl_postj action.php "action=schedule.pullforward.undo&roundid=5" | check_jsuccess
+
+curl_getj "action.php?query=poll.coordinator" > /dev/null
+jq -e --argjson n "$RUN_BEFORE_UNDO" \
+    '.rounds | map(select(.roundid==5))[0] | .heats_run == $n' testing/debug.curl > /dev/null \
+    || test_fails "Undo changed how many heats count as run"
+jq -e '.rounds | map(select(.roundid==5))[0] | .heats_scheduled == 9' testing/debug.curl > /dev/null \
+    || test_fails "Undo did not restore the original 9 heats"
+
+# Look straight at the heat that raced: one row per lane, no second copy.
+curl_postj action.php "action=heat.select&roundid=5&heat=2&now_racing=0" | check_jsuccess
+curl_getj "action.php?query=poll.coordinator" > /dev/null
+jq -e '.racers | length == 3' testing/debug.curl > /dev/null \
+    || test_fails "Undo duplicated the rows of a heat that had already raced"
+echo "Undo restored the schedule without touching the heat that had raced."
+
+echo ""
+echo "============= Test 13: The heat at the start line is removed ============="
+# In a very small round the last kid left can withdraw from the heat that is at
+# the start line. That heat, and any after it, has nobody left in it and is
+# removed. Racing must stop, and the current-heat pointer must not be left on a
+# heat that no longer exists.
+curl_postj action.php "action=database.purge&purge=schedules&roundid=5" | check_jsuccess
+for RACER in 5 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80; do
+    curl_postj action.php "action=racer.pass&racer=$RACER&value=0" | check_jsuccess
+done
+for RACER in 5 10 15; do
+    curl_postj action.php "action=racer.pass&racer=$RACER&value=1" | check_jsuccess
+done
+curl_postj action.php "action=schedule.generate&roundid=5" | check_jsuccess
+curl_postj action.php "action=heat.select&roundid=5&now_racing=1" | check_jsuccess
+run_heat 5  1  1.0 2.0 3.0
+
+# Two of the three withdraw. The third is then alone in heats 2 and 3.
+curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=10&dry-run=0" | check_jsuccess
+curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=15&dry-run=0" | check_jsuccess
+jq -e '.proposal.stops_racing == false' testing/debug.curl > /dev/null \
+    || test_fails "A withdrawal that leaves a kid in the current heat must not stop racing"
+
+# The preview says what will happen, and changes nothing.
+curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=5&dry-run=1" | check_jsuccess
+jq -e '.proposal.removed_heats == [2, 3]' testing/debug.curl > /dev/null \
+    || test_fails "Heats 2 and 3 should both be removed: nobody is left in them"
+jq -e '.proposal.stops_racing == true' testing/debug.curl > /dev/null \
+    || test_fails "Preview does not say that removing the current heat stops racing"
+curl_getj "action.php?query=poll.coordinator" > /dev/null
+jq -e '.["current-heat"] | .now_racing == true and .heat == 2' testing/debug.curl > /dev/null \
+    || test_fails "The dry run changed the racing state"
+
+curl_postj action.php "action=schedule.pullforward&roundid=5&dropout_racerid=5&dry-run=0" | check_jsuccess
+curl_getj "action.php?query=poll.coordinator" > /dev/null
+jq -e '.["current-heat"].now_racing == false' testing/debug.curl > /dev/null \
+    || test_fails "Racing is still on for a heat that was removed"
+jq -e '.["current-heat"] | .roundid == 5 and .heat == 1' testing/debug.curl > /dev/null \
+    || test_fails "Current heat points at a heat that no longer exists"
+jq -e '.rounds | map(select(.roundid==5))[0] | .heats_scheduled == 1' testing/debug.curl > /dev/null \
+    || test_fails "Round should be left with only the heat that raced"
+echo "Removed the heat at the start line: racing stopped, pointer on the last heat left."
 
 echo ""
 echo "============= All pull-forward tests complete ============="

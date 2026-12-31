@@ -414,10 +414,12 @@ class VariantRunner:
             logger.info("pull-forward applied: class %s dropout racer %s",
                         classid, dropout)
 
-        # When the adjuster squeezes out an emptied heat of the running
-        # round it pauses racing (set_racing_state(false)) so the operator
-        # confirms the renumbered schedule.  Mirror the operator: resume at
-        # the current pointer.
+        # Pull-forward closes each lane up in place and no longer pauses
+        # racing (it used to, when it squeezed out an emptied heat and
+        # renumbered the schedule).  The one case left is when the heat at
+        # the start line is itself removed, which these scenarios do not
+        # reach.  Kept as a guard: if racing did stop, resume at the current
+        # pointer as the operator would.
         status = self.api.poll_coordinator()
         ch = status.get("current-heat", {})
         if not ch.get("now_racing"):

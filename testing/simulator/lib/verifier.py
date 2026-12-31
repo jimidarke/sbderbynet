@@ -51,6 +51,7 @@ def verify(artifact: dict) -> dict:
     checks.append(_check_terminal_round(tenant, artifact))
     checks.append(_check_final_standings(tenant, artifact))
     checks.append(_check_awards(tenant, artifact))
+    checks.append(_check_pullforward_lanes(artifact))
 
     passed = all(c.ok for c in checks) and artifact["status"] == "completed"
     return {
@@ -285,4 +286,24 @@ def _check_awards(tenant, artifact) -> Check:
             if place in exp and exp[place] != racerid:
                 check.fail(f"class {classid_s} award place {place}: "
                            f"{racerid} != expected {exp[place]}")
+    return check
+
+
+def _check_pullforward_lanes(artifact) -> Check:
+    """Carts queue in lane rows in the staging area and can only roll
+    straight ahead, so a pull-forward may never move a kid to another lane.
+    Reads the proposals the run recorded; no DB needed."""
+    check = Check("pullforward_moves_stay_in_lane")
+    moves_seen = 0
+    for entry in artifact.get("pullforward_log") or []:
+        for move in (entry.get("applied") or {}).get("moves") or []:
+            moves_seen += 1
+            if move.get("gap_lane") != move.get("source_lane"):
+                check.fail(
+                    f"round {entry.get('roundid')} dropout {entry.get('dropout')}: "
+                    f"racer {move.get('pulled_racerid')} moved from "
+                    f"heat {move.get('source_heat')} lane {move.get('source_lane')} "
+                    f"to heat {move.get('gap_heat')} lane {move.get('gap_lane')}")
+    if check.ok:
+        check.note(f"{moves_seen} pull-forward move(s), all in lane")
     return check

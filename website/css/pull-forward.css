@@ -147,12 +147,128 @@
   color: #555;
 }
 
-.pf-byes p     { font-size: var(--fs-body); margin: 0; }
-.pf-warnings ul { padding-left: var(--space-4); margin: 0; }
-.pf-warnings li {
+.pf-byes p     { font-size: var(--fs-body); margin: 0 0 var(--space-1); }
+
+/* Tell staging: one row per lane. This is the part that gets read out, so it
+   is the largest text on the screen. */
+.pf-lane-row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+  background: #fff;
+  border: 1px solid #e4e7eb;
+  border-left: 6px solid #cdd3da;
+  border-radius: var(--radius-sm);
+  color: #6a727c;
+}
+.pf-lane-row.pf-lane-changed {
+  border-left-color: #1670c1;
+  background: #eef4fb;
+  color: #1c1f24;
+}
+.pf-lane-name {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pf-lane-what   { display: flex; flex-direction: column; gap: var(--space-1); }
+.pf-lane-main   { font-size: var(--fs-display); font-weight: 700; line-height: 1.2; }
+.pf-lane-row:not(.pf-lane-changed) .pf-lane-main { font-size: var(--fs-body); font-weight: 500; }
+.pf-lane-detail { font-size: var(--fs-body); color: #3d444d; font-variant-numeric: tabular-nums; }
+.pf-lanes-rule  { margin: var(--space-2) 0 0; font-size: var(--fs-body); font-weight: 600; color: #1c6b34; }
+.pf-lanes .pf-empty { margin: 0; font-size: var(--fs-body); font-style: italic; color: #555; }
+
+/* Heads up: things that need a second look before tapping Apply. */
+.pf-headsup ul { list-style: none; padding: 0; margin: 0; }
+.pf-headsup li {
   font-size: var(--fs-body);
-  margin-bottom: var(--space-1);
-  color: #6b4500;
+  line-height: 1.35;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: #fff8e1;
+  border-left: 6px solid #d39e00;
+  border-radius: var(--radius-sm);
+  color: #5b4500;
+}
+.pf-headsup li.pf-headsup-now {
+  background: #e3eef9;
+  border-left-color: #1670c1;
+  color: #123f6b;
+  font-weight: 600;
+}
+
+/* Next heats: a small picture of the staging area, one column per lane. */
+.pf-upcoming-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+.pf-upcoming-table th,
+.pf-upcoming-table td {
+  padding: var(--space-2);
+  text-align: center;
+  vertical-align: middle;
+  border: 1px solid #e4e7eb;
+}
+.pf-upcoming-table th {
+  background: #eef1f5;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.pf-upcoming-table td.pf-upcoming-heat { font-weight: 700; background: #f7f8fa; }
+.pf-upcoming-table tr.pf-upcoming-current td.pf-upcoming-heat {
+  background: #1670c1;
+  color: #fff;
+}
+.pf-upcoming-now,
+.pf-cell-was {
+  display: block;
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.pf-cell-pinny { font-weight: 600; }
+.pf-upcoming-table td.pf-cell-changed {
+  background: #fff3c4;
+  box-shadow: inset 0 0 0 2px #d39e00;
+}
+.pf-upcoming-table td.pf-cell-changed .pf-cell-pinny { font-weight: 800; }
+.pf-upcoming-table td.pf-cell-empty { color: #8a919a; font-style: italic; }
+.pf-upcoming-table td.pf-cell-empty.pf-cell-changed { color: #6b4500; }
+.pf-upcoming-nochange { margin: 0; font-size: var(--fs-body); color: #3d444d; }
+
+/* Every change: the kid-by-kid list, folded away until asked for. */
+.pf-all-changes > summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  background: #eef1f5;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pf-all-changes[open] > summary { margin-bottom: var(--space-2); }
+
+/* The exact words Apply + Announce puts on the kiosks. */
+.pf-announcement-text {
+  margin: 0;
+  padding: var(--space-3);
+  background: #fff;
+  border: 1px dashed #8aa9c8;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-body);
+  line-height: 1.4;
 }
 
 .pf-side-effect-note {
@@ -222,7 +338,8 @@
 /* --- Portrait tablet breakpoint --------------------------------------- */
 
 @media (max-width: 834px) {
-  #pf-page { padding: var(--space-3) var(--space-2) 160px; }
+  /* Bottom clears the stacked three-button bar (about 200px tall here). */
+  #pf-page { padding: var(--space-3) var(--space-2) 230px; }
 
   .pf-racer-row {
     grid-template-columns: 80px 1fr auto;
