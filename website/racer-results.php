@@ -51,7 +51,7 @@ if (isset($as_kiosk)) {
 <?php } ?>
 <title>Results By Racer <?php
     if (isset($_GET['racerid']) && is_numeric($_GET['racerid'])) {
-      echo ' for '.$_GET['racerid'];
+      echo ' for '.intval($_GET['racerid']);
     } ?></title>
 <?php require('inc/stylesheet.inc'); ?>
 <link rel="stylesheet" type="text/css" href="css/kiosks.css"/>

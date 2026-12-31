@@ -8,7 +8,7 @@ require_once('fpdf/ext/combined.php');
 
 
 if (!is_subclass_of(document_class(), 'PrintableAwardDocument')) {
-  echo "<p>Not ".document_class()."</p>\n";
+  echo "<p>Not ".htmlspecialchars((string) document_class(), ENT_QUOTES, 'UTF-8')."</p>\n";
   foreach (get_declared_classes() as $c) {
     if (is_subclass_of($c, 'PrintableAwardDocument') && !(new ReflectionClass($c))->isAbstract()) {
       echo "<p>Loaded class ".$c."</p>\n";
@@ -29,8 +29,8 @@ if (!is_subclass_of(document_class(), 'PrintableAwardDocument')) {
                        'Awards.awardtypeid = AwardTypes.awardtypeid');
 
   $sql = $base_sql;
-  if (($_GET['ids'])) {
-    $sql = $sql.' WHERE awardid IN ('.$_GET['ids'].',0)';
+  if (!empty($_GET['ids'])) {
+    $sql = $sql.' WHERE awardid IN ('.implode(',', array_map('intval', explode(',', $_GET['ids']))).',0)';
   // } else if (isset($_GET['where'])) {
   // $sql = $sql.' WHERE '.$_GET['where'];
   }

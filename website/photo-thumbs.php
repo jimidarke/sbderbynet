@@ -92,7 +92,7 @@ function photo_crop_expression($basename) {
 <script type="text/javascript">
 var g_photo_repo_name = '<?php echo $photo_repository->name(); ?>';
 <?php if (isset($_GET['racerid']) && is_numeric($_GET['racerid'])) { ?>
-  $(function() { scroll_to_racerid(<?php echo $_GET['racerid']; ?>); });
+  $(function() { scroll_to_racerid(<?php echo intval($_GET['racerid']); ?>); });
 <?php } ?>
 </script>
 <script type="text/javascript" src="js/photo-thumbs.js"></script>

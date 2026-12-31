@@ -29,7 +29,7 @@ function derez_photos(&$racer) {
 }
 
 if (!is_subclass_of(document_class(), 'PrintableRacerDocument')) {
-  echo "<p>Not ".document_class()."</p>\n";
+  echo "<p>Not ".htmlspecialchars((string) document_class(), ENT_QUOTES, 'UTF-8')."</p>\n";
   /*
     Present a form that lets the user pick groups of racers, or individual
     racers, or groups of awards, or individual awards.  ("Most recently checked
