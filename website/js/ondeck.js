@@ -437,6 +437,9 @@ function animate_next_heat() {
   // important to be able to run the on-deck page on old tablets or what have
   // you.
   function phase1() {
+    if (curheat.length == 0) {
+      return;
+    }
     // For each cell in the the just-completed heat, shrink the car photo to
     // zero height, open room for the recorded heat time, and shrink the borders
     // to 1px.  While that's happening, slide a "Just Finished" message across

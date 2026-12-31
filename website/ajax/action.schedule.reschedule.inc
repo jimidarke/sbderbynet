@@ -1,5 +1,6 @@
 <?php
 
+require_once('inc/autoadvance.inc');
 require_once('inc/schedule-adjuster.inc');
 
 $roundid = $_POST['roundid'];
@@ -71,6 +72,16 @@ if (!have_permission(CONTROL_RACE_PERMISSION)) {
         update_race_chart($roundid, $new_chart, $renumbering_map);
         $t3 = time();
         assign_master_heats();
+        if (use_master_sched()) {
+          $now_running = get_running_round();
+          if ($roundid == $now_running['roundid']) {
+            set_racing_state(0);
+            set_current_heat(-1, -1);
+            write_raceinfo('ClassID', -1);
+          }
+          $current = get_running_round();
+          advance_heat($current, 'next-up', /* report failure */ false);
+        }
       }
       $t4 = time();
       json_out("timing", array('load' => $t1 - $t0,

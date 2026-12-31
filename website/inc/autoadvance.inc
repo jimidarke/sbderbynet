@@ -56,10 +56,10 @@ function get_next_heat(&$current, $requested) {
       return false;
     }
   } else {
-    // Normal scheduling (not master scheduling)
+    // Normal scheduling (not master scheduling), including timer tests
     if ($requested == 'first') {
       $heat = 1;
-    } else if ($requested == 'next') {
+    } else if ($requested == 'next' || $requested == 'next-up') {
       $heat = $current['heat'] + 1;
     } else if ($requested == 'prev') {
       $heat = $current['heat'] - 1;
