@@ -1,22 +1,8 @@
 # Public Spectator Pages — Operator Runbook
 
-> **Active token (do NOT rotate until 2026-06-29):**
-> `bea32bfcdd26bedf8303cc33`
->
-> This is the auto-minted token from the first deploy. The QR has already
-> been distributed to spectators during testing and they've been showing
-> it off; rotating would invalidate every scan they've taken.
->
-> **Update (2026-06-21):** race day was rain-cancelled (only the Friday
-> 2026-06-20 practice ran). Per owner decision the spectator page is being
-> **kept live as-is — do NOT rotate or take down** for ~another week. Lock
-> extended to **2026-06-29** (was 2026-06-22). Two other actions would also
-> take results offline — avoid them too until then: `derbyvps.sh shutdown`,
-> and **exiting ad-hoc mode on the Pi while it is still cloud-syncing** (that
-> clears the marker → next sync pushes the empty official DB over the ad-hoc
-> results; power the Pi off instead to freeze the last render). Revisit the
-> rotation decision when the next event is scheduled. See
-> `project_live_token_locked.md` in Claude memory.
+> **The token is a secret, and this repository is public**, so it isn't written here.
+> `scripts/derbyvps.sh stats-token show` prints it. The 2026 token was published in
+> this file: rotate it (`stats-token rotate`) and print a new QR before the next event.
 
 Three prerendered HTML surfaces served from the cloud-twin, behind an
 obfuscated token URL. Designed for race-day spectators viewing on phones via
@@ -84,7 +70,9 @@ https://live.soapboxderbynet.com/<TOKEN>/recent.html
 https://live.soapboxderbynet.com/<TOKEN>/myraces.html      ← keypad entry
 https://live.soapboxderbynet.com/<TOKEN>/me/<pinny>.html   ← per-racer detail
 https://live.soapboxderbynet.com/<TOKEN>/feedback.html     ← audience feedback form
-https://live.soapboxderbynet.com/<TOKEN>/feedback-submit   ← POST sink (→ derbynet-web)
+https://live.soapboxderbynet.com/<TOKEN>/feedback-submit   ← POST sink (→ derbynet-audience)
+https://live.soapboxderbynet.com/<TOKEN>/vote.html         ← audience voting
+https://live.soapboxderbynet.com/<TOKEN>/vote-submit       ← ballot cookie + votes (→ derbynet-audience)
 ```
 
 `<TOKEN>` is a 24-hex-char random string. Wrong-token and bare-host requests
@@ -112,6 +100,32 @@ is no DB query per visitor, no fetch endpoint to abuse. Concrete properties:
 We deliberately do not run Caddy's rate-limit module here — there's no
 threat model that requires it.
 
+## Audience voting
+
+Spectators vote for awards from their phones. **Set it up and run it on the Pi**, as
+for DerbyNet's own balloting: on the Judging page, choose how many votes each award
+gets, then open the voting. The next sync publishes it, and a **🗳️ Vote for the
+awards** button appears on the spectator pages while voting is open. Close it on the
+Pi and it closes here a few seconds later.
+
+The Pi's ballot password doesn't apply here: the QR code is the way in.
+
+- **`ballot.json`** (`stats-gen/render.sh`): whether voting is open, the awards, and
+  the eligible pinnies with their age groups. Never names.
+- **`vote.html`** (`stats-gen/template-vote.html`): enter a pinny for each award. A
+  vote can be changed or withdrawn until voting closes.
+- **`vote-submit`** (`installer/docker-cloud/audience/vote-submit.php`): checks each
+  vote against `ballot.json` and saves it in the audience container's own SQLite
+  file. It never touches the race database, so a flood of votes can't affect racing.
+  Each device gets one ballot, held by a signed cookie.
+
+```
+./scripts/derbyvps.sh votes       # the count, and addresses with many ballots
+```
+
+Votes **aren't** copied back to the Pi: read the tally, then assign the awards on the
+Judging page. Rotating the token starts a new count, so don't rotate mid-event.
+
 ## Audience feedback form
 
 A **💬 Submit feedback** button sits in the footer of every spectator page (just
@@ -130,15 +144,15 @@ How it works:
   design.
 - **Submit**: a relative `fetch("feedback-submit", {method:"POST", …})`. Because the
   page is served under `/<TOKEN>/`, Caddy resolves that to
-  `/<TOKEN>/feedback-submit` and **reverse-proxies it to `derbynet-web`** (rewritten
-  to `/feedback-submit.php`). Staying on the `live.*` host keeps it **same-origin
+  `/<TOKEN>/feedback-submit` and **passes it to the `derbynet-audience` container**
+  (`feedback-submit.php`). Staying on the `live.*` host keeps it **same-origin
   (no CORS)** and never exposes the control-surface host to spectators. It's still
   behind the token gate, and the request body is capped at 8 KB in Caddy.
-- **Server** (`website/feedback-submit.php`): a deliberately **standalone,
+- **Server** (`installer/docker-cloud/audience/feedback-submit.php`): a deliberately **standalone,
   unauthenticated** endpoint — it does **not** include the DerbyNet session/DB/auth
   stack, so it can never touch the race database. It validates + truncates `text` to
   150 chars, then appends one JSON object per line to
-  `/var/lib/derbynet/feedback/feedback.jsonl` (in the `derbynet_data` volume) with
+  `/data/feedback/feedback.jsonl` (in the `audience_data` volume) with
   `LOCK_EX`. Each record is `{ts, device_id, text, ip, ua}` (UTC ISO-8601; `ip`/`ua`
   are stored for the forensic post-mortem only and are **never displayed**).
 - **No rate limiting on purpose**: every submission — including a returning visitor's
@@ -146,7 +160,7 @@ How it works:
   what lets the post-mortem spot a single device or IP spamming. A 50 MB file cap is
   the only backstop (accept-but-drop past it); far above any plausible event volume.
 
-Retrieve the log after the event (routes through the web container, so you don't
+Retrieve the log after the event (routes through the audience container, so you don't
 need the host bind path):
 
 ```
@@ -363,10 +377,10 @@ run arbitrary commands, or touch the Pi.
 |-----------|------------------|--------|
 | Static page generator | `derbynet-stats-gen` | `installer/docker-cloud/Dockerfile.stats` + `stats-gen/*.sh` |
 | Renderer SQL queries | (same) | `stats-gen/render.sh` — reads RaceInfo, Rounds, RaceChart, RegistrationInfo |
-| HTML templates | (same) | `stats-gen/template-{schedule,recent,myraces,me-detail,me-notfound,feedback,splash}.html` |
+| HTML templates | (same) | `stats-gen/template-{schedule,recent,myraces,me-detail,me-notfound,feedback,vote,splash}.html` |
 | Splash gate | (same) host flag | `splash.flag` at the public-stats volume root; toggled by `derbyvps.sh splash` |
 | Public routing | `derbynet-caddy` | `installer/docker-cloud/Caddyfile` (`live.soapboxderbynet.com` block) |
-| Feedback sink | `derbynet-web` | `website/feedback-submit.php` → `feedback.jsonl` in `derbynet_data` volume |
+| Votes and feedback | `derbynet-audience` | `installer/docker-cloud/audience/*.php` → `votes.sqlite3`, `feedback.jsonl` in the `audience_data` volume |
 | Bind-mount | VPS host | `/opt/derbynet/production/public-stats/` |
 | Token store | VPS host | `installer/docker-cloud/.env` (`LIVE_STATS_TOKEN=…`) |
 | Pi-side pusher | DerbyPi systemd | `extras/imaging/derbypi/rootfs/etc/systemd/system/derbynet-cloud-sync.{service,timer,path}` + `…/tmpfiles.d/derbynet-cloud-sync-trigger.conf` + `extras/soapbox/infra/server/cloud-sync.sh` |

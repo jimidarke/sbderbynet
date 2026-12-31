@@ -58,6 +58,7 @@ SBDerbyNet is a soapbox derby race management system built by extensively modify
 - [docs/DRESS_REHEARSAL.md](docs/DRESS_REHEARSAL.md) — Cloud + Pi rehearsal runbook and race-day go/no-go
 - [docs/PHONE_USAGE.md](docs/PHONE_USAGE.md) — Phone scope: standard pages only, never a control surface
 - [docs/VPS_OPERATIONS.md](docs/VPS_OPERATIONS.md) — Cloud VPS interaction protocol via `scripts/derbyvps.sh`
+- [docs/SECURITY.md](docs/SECURITY.md) — Trust model (cloud coordinators are untrusted), public endpoints, pre-event checklist. **Every new ajax handler needs an entry in `website/inc/action-permissions.inc`.**
 - [docs/LOGGING.md](docs/LOGGING.md) — Where every server-side log lands; `derbyvps.sh logs --where` prints the live map
 - [docs/TESTING.md](docs/TESTING.md) — Test-case proposal: priorities, what each one would catch, where to start
 - [docs/KIOSK_DESIGN.md](docs/KIOSK_DESIGN.md) — Kiosk display system: central stylesheet, viewport-discipline rules, per-kiosk file map, follow-ups

@@ -90,7 +90,7 @@ For the window that *was* still retained (Sat Jun 20 09:36 MDT → Fri Jun 26):
 - **4,276 total requests**, of which **3,424 were `version.txt` freshness auto-polls**.
   Actual page loads: **457 `.html`**. 0 feedback POSTs in-window.
 - **109 unique visitor IPs** across the ~6 days.
-- Host: `live.soapboxderbynet.com` (token path `bea32bfcdd26bedf8303cc33`).
+- Host: `live.soapboxderbynet.com` (token removed; rotate before the next event).
 
 | Day | Requests | Unique visitors |
 |---|---:|---:|

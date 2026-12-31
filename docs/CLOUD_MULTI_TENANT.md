@@ -115,9 +115,11 @@ provisions a sandbox the race-server refuses to address).
 
 ## Caveats / known limits
 
-- **Roles are global.** `config-roles.inc` is shared across all tenants — the
-  RaceCoordinator password is the same in every sandbox. Per-tenant role
-  config would require moving role definitions into the tenant DB.
+- **One password per sandbox**, shown once when it's created. It opens the sandbox
+  and logs in to all of its roles; the passwords in `config-roles.inc` aren't used in
+  the cloud. Sandboxes without one (including any from before December 2026) stay
+  locked until `scripts/derbyvps.sh tenant-password <name>`. See
+  [SECURITY.md](SECURITY.md).
 - **No race-day hardware on cloud.** Real timer firmware (Pi) talks on
   the unprefixed legacy topics; it must never connect to the cloud
   broker. Browser virtual hardware is the only cloud-side publisher and

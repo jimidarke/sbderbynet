@@ -55,8 +55,9 @@ echo 'VPS_KEY="$HOME/.ssh/my-other-key"' > scripts/derbyvps.config
 # provisions broker users, builds + brings the stack up, runs postflight.
 
 ./scripts/derbyvps.sh status
-# Sanity check. /health should return 200; 5 services Up
-# (Caddy + MQTT + derbynet-web + race-server + derbynet-stats-gen).
+# Sanity check. /health should return 200; 6 services Up
+# (Caddy + MQTT + derbynet-web + race-server + derbynet-stats-gen +
+# derbynet-audience).
 ```
 
 Then in a browser: `http://<vps>/derbynet/virtual/index.php` should render
@@ -181,6 +182,17 @@ If a deploy goes sideways, attach both files to the post-mortem.
 
 The token gates a per-event `https://live.soapboxderbynet.com/<TOKEN>/{schedule,recent}.html`
 URL. Full runbook: `docs/PUBLIC_STATS.md`.
+
+### Audience votes, and sandbox passwords
+
+```
+./scripts/derbyvps.sh votes                     # tally, with suspicious addresses
+./scripts/derbyvps.sh tenant-password <name>    # new password for a sandbox
+```
+
+The first deploy after December 2026 copies the server's config to
+`/opt/derbynet/production/web` and the feedback log to `…/audience`, leaving the
+originals in `…/data`. A rollback restores `…/data` but not votes or feedback.
 
 ## See also
 
