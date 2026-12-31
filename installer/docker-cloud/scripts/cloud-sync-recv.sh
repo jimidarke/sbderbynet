@@ -3,7 +3,7 @@
 # cloud-sync traffic on the VPS.
 #
 # Installed once on the VPS by adding the following line to the cloud-sync
-# user's ~/.ssh/authorized_keys (typically claude@uisp.darketech.ca):
+# user's ~/.ssh/authorized_keys on the server:
 #
 #   from="*",command="/opt/sbderbynet/installer/docker-cloud/scripts/cloud-sync-recv.sh",restrict ssh-ed25519 AAAA... derbypi-fleet-sync
 #

@@ -1,75 +1,20 @@
-# Production Data Access
+# Race-Day Pi Database Access
 
-Access to the live DerbyNet database on the race-day Raspberry Pi server via SFTP.
+The Pi is `derbynet@192.168.100.10`, reachable only from the race network. Its key is
+in `SECURE/`, which is never committed.
 
-## Connection Parameters
+```sh
+# SSH refuses keys on a filesystem without Unix permissions, so copy it first.
+install -D -m 600 SECURE/keys/derby/derby_fleet_ed25519 ~/.ssh/derbynet/derby_fleet_ed25519
 
-| Parameter | Value |
-|-----------|-------|
-| Host | 192.168.100.10 |
-| Port | 22 |
-| Username | derbynet |
-| Private Key | `~/.ssh/derbynet/id_rsa` |
-| Remote Path | /var/lib/derbynet |
-
-## Setup (Required Once)
-
-The SSH key must be on a Linux filesystem for proper permissions. Copy from the repo:
-
-```bash
-mkdir -p ~/.ssh/derbynet
-cp SECURE/keys/derby/id_rsa ~/.ssh/derbynet/
-chmod 600 ~/.ssh/derbynet/id_rsa
-```
-
-## Usage
-
-### Download current database
-```bash
 mkdir -p /tmp/derbynet
-sftp -i ~/.ssh/derbynet/id_rsa -P 22 derbynet@192.168.100.10:/var/lib/derbynet/2025/test1/derbynet.sqlite3 /tmp/derbynet/
+sftp -i ~/.ssh/derbynet/derby_fleet_ed25519 \
+  derbynet@192.168.100.10:/var/lib/derbynet/<year>/<event>/derbynet.sqlite3 /tmp/derbynet/
+sqlite3 /tmp/derbynet/derbynet.sqlite3 .tables
 ```
 
-### Interactive session
-```bash
-sftp -i ~/.ssh/derbynet/id_rsa -P 22 derbynet@192.168.100.10
-cd /var/lib/derbynet
-ls -la
-```
+Each event's folder holds the database plus `cars/`, `racers/`, `imagery/`, `logs/`,
+`slides/` and `videos/`. The database is in WAL mode, so a copy taken while racing may
+miss the latest results. Changes to a copy never go back to the Pi.
 
-### Query downloaded database
-```bash
-sqlite3 /tmp/derbynet/derbynet.sqlite3 ".tables"
-sqlite3 /tmp/derbynet/derbynet.sqlite3 "SELECT * FROM Roster LIMIT 5;"
-```
-
-## Server Data Structure
-
-```
-/var/lib/derbynet/
-├── {year}/{event}/
-│   ├── derbynet.sqlite3  ← Main database (SQLite WAL mode)
-│   ├── cars/             ← Car photos
-│   ├── racers/           ← Racer photos
-│   ├── imagery/          ← General images
-│   ├── logs/             ← Application logs
-│   ├── slides/           ← Slideshow content
-│   └── videos/           ← Race videos
-├── imagery/
-├── queue/
-└── slides/
-```
-
-## Database Tables (28 total)
-
-**Core**: `Roster`, `Classes`, `Ranks`, `Rounds`, `RaceChart`, `RaceInfo`
-
-**Elimination**: `EliminationTournaments`, `EliminationAdvancement`, `EliminationRoundState`
-
-**Other**: `Awards`, `Kiosks`, `Scenes`, `DeviceStatus`, `TimerStatus`, etc.
-
-## Important Notes
-
-- The database file is a live SQLite3 database in WAL mode
-- Downloaded copies are snapshots — changes will not sync back
-- The SSH key is in `SECURE/keys/derby/id_rsa` within this repository
+It contains racers' names: delete copies you no longer need.

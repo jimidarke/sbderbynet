@@ -69,7 +69,7 @@ server {
 
     # Application internals, configuration and data aren't for browsing.
     location ~ ^/(inc|ajax|sql|local|Data)(/|$) { return 404; }
-    location ~ (\.inc$|/\.(user|ht|git)) { return 404; }
+    location ~ (\.inc$|\.sqlite3?(-|$)|/\.(user|ht|git)) { return 404; }
 
     # Pages live in the top directory and virtual/; no other .php file ever runs,
     # so an uploaded one can't either.

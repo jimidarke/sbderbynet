@@ -137,17 +137,7 @@ Open at the end of 2026-05-09:
 - **Curl smoke**: `bash testing/test-visit-each-page.sh <BASE_URL>`
   (returns non-zero if any kiosk emits a PHP `Notice|Warning|Fatal`).
 - **Visual at the cloud**: open
-  `https://uisp.darketech.ca/derbynet/kiosk.php?name=<kiosk-name>` for
+  `https://<host>/derbynet/kiosk.php?name=<kiosk-name>` for
   each, with `Ctrl+Shift+R` to bust the CSS cache.
 - **Dry-run before deploy**: `bash scripts/derbyvps.sh deploy --dry-run`
   to preview the rsync file list.
-
-## Backup tags from this work
-
-| Tag | Purpose |
-|---|---|
-| `deploy-20260509-171357` | Initial kiosk refresh (now-racing, ondeck, results-by-racer paginator). |
-| `deploy-20260509-171940` | Fix for `table-layout: fixed` name-wrap regression on now-racing. |
-| `deploy-20260509-175758` | Central kiosk stylesheet + viewport-discipline guardrails (this doc). |
-
-Rollback any of them with `bash scripts/derbyvps.sh rollback <tag>`.

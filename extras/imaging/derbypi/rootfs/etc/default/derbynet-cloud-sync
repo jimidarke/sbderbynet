@@ -1,8 +1,9 @@
 # Configuration for derbynet-cloud-sync.service.
 # Edit on the Pi (it's per-host config) or rebuild the image to change defaults.
 
-# VPS hostname. Must resolve via the Pi's upstream DNS.
-CLOUD_HOST=uisp.darketech.ca
+# Cloud server's hostname. Empty turns cloud sync off. When you set it, also put
+# the server's host keys in SYNC_KNOWN_HOSTS below. See docs/PUBLIC_STATS.md.
+CLOUD_HOST=
 
 # SSH user on the VPS. Authorized_keys entry on the VPS side is
 # command-restricted to only allow the receiver wrapper.

@@ -1,30 +1,10 @@
 # Ad-Hoc Racing — Edge-Case & Hardening Backlog
 
-Captured 2026-06-21 after ad-hoc ("come-as-you-are") mode was a **big success at
-the 2026-06-20 Friday practice** (the official 2026-06-21 race day was
-rain-cancelled). Owner wants ad-hoc to potentially become the **default mode for
-practice days** — so the rough edges that less-rehearsed operators could hit on a
-casual practice day are worth hardening first.
-
-**Code is currently kept as-is — none of the below is implemented yet.** This is a
-ranked to-do list. The mode itself is field-proven; the full feature spec and the
-inline copy of this table live in [ADHOC.md](ADHOC.md).
-
-## Why ad-hoc is already safe (no action needed)
-
-The data-isolation design is solid: a **separate `adhoc.sqlite3`** selected by an
-atomic, allowlisted, fail-safe-to-official marker (`inc/db-marker.inc`);
-best-single-time per-age-group scoring; **PII-scrubbed** cloud surfacing (pinny +
-time only). Confirmed already-handled: non-numeric / `0000` / blank pinny rejected,
-leading-zero normalization, duplicate-in-same-heat dedup, byes / fewer racers than
-lanes, single-racer heat, zero-racers rejected, DNF excluded from the leaderboard,
-ties stably ordered, heat re-run (reinstate), server restart mid-ad-hoc (marker +
-counters persist), kiosk + cloud surfacing.
+Ad-hoc mode worked well at the June 2026 Friday practice and may become the default for
+practice days. Fix these first: they're ways an operator could slip up, not risks to
+data. None are done. How the mode works: [ADHOC.md](ADHOC.md).
 
 ## Backlog (ranked for practice-day-default readiness)
-
-The gaps are **operator-error catches**, not data-safety bugs. Each needs code
-verification before implementation.
 
 | # | Case | Status today | Risk | Suggested hardening | Effort |
 |---|------|--------------|------|---------------------|--------|

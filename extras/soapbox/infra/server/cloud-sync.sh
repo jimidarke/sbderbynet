@@ -15,7 +15,7 @@
 # operator can see when the last sync landed.
 #
 # Configuration (env vars; defaults set below):
-#   CLOUD_HOST          — VPS hostname (REQUIRED).
+#   CLOUD_HOST          — VPS hostname (empty = cloud sync off).
 #   CLOUD_USER          — SSH user (default: claude).
 #   CLOUD_DB_PATH       — Remote DB path (default: production data dir).
 #   DERBYNET_DB         — Local DB path; auto-detected if unset.
@@ -93,8 +93,7 @@ ssh_common_opts=(
 # ---- preflight --------------------------------------------------------------
 
 if [ -z "$CLOUD_HOST" ]; then
-    logger -t derbynet-cloud-sync -p user.err "CLOUD_HOST not set; edit /etc/default/derbynet-cloud-sync"
-    exit 1
+    exit 0  # Cloud sync is turned off: see /etc/default/derbynet-cloud-sync
 fi
 if [ ! -r "$SYNC_KEY" ]; then
     logger -t derbynet-cloud-sync -p user.err "SSH key not readable: $SYNC_KEY"

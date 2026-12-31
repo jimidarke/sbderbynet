@@ -23,7 +23,7 @@ Soapbox-derby race-management system. A heavily-modified fork of [DerbyNet](http
 
 - **One race-day Pi** (`192.168.100.10`) runs everything: PHP web app, SQLite database, MQTT broker, race server.
 - **Devices** (finish timers, start timer, displays, LED signs) talk MQTT to the broker over an isolated `192.168.100.0/24` subnet. A WiFi extender bridge spans the start line and the finish line — see [Network](architecture/network.md).
-- **Cloud twin** at `uisp.darketech.ca` mirrors the Pi for dress rehearsals and audience-facing replay. Pi pushes a SQLite snapshot upstream on a cron.
+- **Cloud twin** mirrors the Pi for dress rehearsals and audience-facing replay. Pi pushes a SQLite snapshot upstream on a cron.
 - **State** lives in three layers (PHP / Python / hardware) that have to agree. See [Race State Engine](architecture/race-state-engine.md).
 
 ---

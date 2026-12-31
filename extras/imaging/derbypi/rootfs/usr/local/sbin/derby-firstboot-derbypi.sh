@@ -18,7 +18,7 @@ for _ in $(seq 1 30); do
     sleep 2
 done
 
-# Clearing retained derbynet/# topics — see docs/RACE_SYSTEM_AUDIT_2026-05.md §D.
+# Clearing retained derbynet/# topics — see docs/archive/RACE_SYSTEM_AUDIT_2026-05.md §D.
 # We blast a null retained payload to every observed retained topic. Easiest
 # to do that by subscribing briefly and replaying with retain+null.
 log "clearing stale retained MQTT topics..."

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Upload the simulator to the VPS and run a simctl command inside the docker
-# network, with the derbynet_data volume mounted.
+# network, with the web app's config and the sandboxes mounted.
 #
 # Usage:
 #   ./run-on-vps.sh doctor
@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-VPS_HOST="${VPS_HOST:-uisp.darketech.ca}"
+VPS_HOST="${VPS_HOST:?set VPS_HOST first}"
 VPS_USER="${VPS_USER:-claude}"
 VPS_KEY="${VPS_KEY:-$HOME/.ssh/sbderby_vps_ed25519}"
 REPO_DIR="${VPS_REPO_DIR:-/opt/sbderbynet}"
@@ -43,7 +43,8 @@ RUN=(sudo docker run --rm --network "\$NET" \
      -e MQTT_BROKER=mqtt -e MQTT_PORT=1883 \
      -e SIM_CONFIGS_DIR=/configs \
      -e SIM_ARTIFACTS_DIR=/sim/artifacts \
-     -v /opt/derbynet/production/data:/var/lib/derbynet \
+     -v /opt/derbynet/production/web:/var/lib/derbynet \
+     -v /opt/derbynet/production/data/tenants:/var/lib/derbynet/tenants \
      -v "$SIM_DIR":/sim \
      -v "$REPO_DIR/website/inc/elimination-configs":/configs:ro \
      --entrypoint python3 \

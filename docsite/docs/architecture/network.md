@@ -48,7 +48,7 @@ A pair of point-to-point bridge radios (or an extender + AP) that carries the `1
 
 ## Out-of-band: the cloud
 
-The cloud twin (`uisp.darketech.ca`) is **separate**:
+The cloud twin is **separate**:
 
 - Not on the race subnet.
 - Pi pushes a SQLite snapshot to it via a cron job (`cloud-sync.sh`) over the venue's external internet uplink.

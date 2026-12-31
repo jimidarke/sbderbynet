@@ -58,10 +58,11 @@ docker run --detach -p 80:80 -p 443:443 \
 ```bash
 cd installer/docker-cloud
 cp .env.example .env   # Edit with your domain
-docker-compose up -d --build
+./scripts/setup-mqtt-auth.sh derbynet yourpassword
+docker compose up -d --build
 ```
 
-See [installer/docker-cloud/README.md](installer/docker-cloud/README.md) for details.
+See [docs/VPS_OPERATIONS.md](docs/VPS_OPERATIONS.md) for deploying to a server.
 
 ### Raspberry Pi (Full Hardware Stack)
 
@@ -95,7 +96,9 @@ See [extras/derbypi/CLAUDE.md](extras/derbypi/CLAUDE.md) for one-command bootstr
 - [docs/DATABASE_SCHEMA_VALIDATION.md](docs/DATABASE_SCHEMA_VALIDATION.md) — Elimination tournament schema
 - [docs/ELIMINATION_CONFIG_VALIDATION.md](docs/ELIMINATION_CONFIG_VALIDATION.md) — Config editor field mappings
 - [docs/PULL_FORWARD.md](docs/PULL_FORWARD.md) — Mid-event schedule adjustment
-- [docs/CICD.md](docs/CICD.md) — CI/CD pipeline and deployment
+- [docs/CICD.md](docs/CICD.md) — How code reaches the Pi and the cloud
+- [docs/SECURITY.md](docs/SECURITY.md) — Security model and pre-event checklist
+- [docs/PUBLIC_STATS.md](docs/PUBLIC_STATS.md) — Spectator pages and audience voting
 
 ### Infrastructure
 - [extras/soapbox/doc/MQTT_API.md](extras/soapbox/doc/MQTT_API.md) — MQTT message protocol

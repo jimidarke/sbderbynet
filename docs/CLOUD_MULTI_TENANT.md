@@ -1,7 +1,7 @@
 # Cloud Multi-Tenant (Per-Session Sandbox Databases)
 
-On the cloud VPS only, each browser session picks its own SQLite database
-("sandbox") on first arrival. Pi deployments are unaffected and continue to
+In the cloud only, each browser session opens its own SQLite database
+("sandbox"), with that sandbox's password. Pi deployments are unaffected and continue to
 use the single global `config-database.inc`.
 
 ## Where files live
@@ -27,10 +27,10 @@ selection/creation time**; for every subsequent request it comes from
 
 ## Operator tasks
 
-- **Delete a sandbox:** `rm -rf /var/lib/derbynet/tenants/<slug>` on the VPS.
+- **Delete a sandbox:** remove `/opt/derbynet/production/data/tenants/<slug>` on the server.
   Active sessions pointing at it will be redirected back to the picker on the
   next request.
-- **List sandboxes:** `ls /var/lib/derbynet/tenants/` or hit `/action.php?query=tenant-list.nodata`.
+- **List sandboxes:** `ls /opt/derbynet/production/data/tenants/` or hit `/action.php?query=tenant-list.nodata`.
 - **Bulk prune idle:** none built in. Recommend a cron: anything where
   `derbynet.sqlite3 mtime > N days` is fair game.
 

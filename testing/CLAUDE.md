@@ -30,7 +30,7 @@ Tests exercise the DerbyNet PHP web application by making HTTP requests (curl) a
 - `replay-real-race.py` — Paho replayer that drives a captured MQTT timeline against a target broker for deterministic regression
 
 For a structured test-case proposal (categories, priorities, mapping to
-real bugs caught), see `docs/TESTING.md`.
+real bugs caught), see `docs/archive/TESTING.md`.
 
 ## Test Naming Patterns
 

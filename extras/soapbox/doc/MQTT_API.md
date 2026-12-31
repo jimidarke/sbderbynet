@@ -9,7 +9,7 @@ The topic shape depends on where the broker runs:
 - **Pi / race-day stack** — topics are unprefixed: `derbynet/<category>/...`. Real
   timer firmware, the Pi race-server, and every existing kiosk talk on this
   shape. Nothing in this document changes for Pi deployments.
-- **Cloud twin (uisp.darketech.ca)** — topics are tenant-prefixed:
+- **Cloud twin** — topics are tenant-prefixed:
   `derbynet/t/<slug>/<category>/...`. The `<slug>` is the per-session sandbox
   identifier (`$_SESSION['tenant_slug']`), validated against
   `^[a-z0-9][a-z0-9-]{0,31}$`. The cloud broker is shared by every sandbox;

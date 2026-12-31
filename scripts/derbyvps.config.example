@@ -6,7 +6,7 @@
 # This file is sourced by bash; all values become shell variables.
 
 # --- VPS connection ---
-# VPS_HOST="uisp.darketech.ca"
+VPS_HOST=""                        # required
 # VPS_PORT=22
 # VPS_USER="claude"
 # VPS_KEY="$HOME/.ssh/sbderby_vps_ed25519"

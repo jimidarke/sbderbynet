@@ -19,8 +19,7 @@ Use the wrapper for everything operational; it bakes in the right paths,
 gates, and backup behavior.
 
 - Cloud twin reachable: `./scripts/derbyvps.sh audit` exits 0 and shows
-  5 healthy SBDerbyNet containers (Caddy, MQTT, derbynet-web, race-server,
-  derbynet-stats-gen), UISP siloed, all expected ports free.
+  6 healthy containers, and no other program on their ports.
 - Cloud DB is current. Inside the audit output check the "LAST CLOUD-SYNC"
   block — `last_sync_utc` should be within a few minutes if the Pi is
   syncing.
@@ -41,9 +40,9 @@ gates, and backup behavior.
      no mid-word wrap, every label fits on one line.
    - Timer-status row labels readable from arm's length without leaning in.
 
-1. **Sign in as RaceCoordinator** at `https://uisp.darketech.ca/derbynet/login.php`
-   (replace with your `CADDY_HOST` if you've overridden it).
-2. **Open virtual control panel**: `https://uisp.darketech.ca/derbynet/virtual/index.php`.
+1. **Sign in as RaceCoordinator** at `https://<host>/derbynet/login.php`
+   (`<host>` is your `CADDY_HOST`), with the sandbox's password.
+2. **Open virtual control panel**: `https://<host>/derbynet/virtual/index.php`.
    - Confirm a card per finish timer (one per lane), the start timer card,
      LED sign cards (starter + one usher per lane), and display cards.
 3. **Open all virtual devices** in popup tabs from the control panel.
@@ -83,10 +82,11 @@ gates, and backup behavior.
      shows the round name + heat table with the current heat highlighted;
      `recent.html` shows the last completed heat(s) ordered by most recent.
    - Strip one character from the token URL → expect a flat 404.
+   - Open voting on the Pi, vote from a phone, check `./scripts/derbyvps.sh votes`,
+     then close voting and confirm the button goes away.
    - `./scripts/derbyvps.sh logs derbynet-stats-gen` — a render fires within a
-     couple seconds of each Pi push (event-driven; 30 s idle floor), no
-     SQLITE_BUSY retries. After a result is entered on the Pi, the spectator
-     page should update within ~5–12 s (not the old ~90 s).
+     couple seconds of each Pi push with no
+     SQLITE_BUSY retries. A result entered on the Pi should show within ~5–12 s.
 
 ### Cloud-twin pass criteria
 

@@ -93,7 +93,6 @@ nav:
       - Coordinator Poll API: reference/coordinator-poll-api.md
       - MQTT API: reference/mqtt-api.md
       - BetaBrite Protocol: reference/betabrite-protocol.md
-      - CI/CD: reference/cicd.md
   - Development:
       - Testing: development/testing.md
       - LED Sign Firmware Audit: development/ledsign-firmware-audit.md

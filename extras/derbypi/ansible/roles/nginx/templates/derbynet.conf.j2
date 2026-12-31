@@ -22,7 +22,7 @@ server {
     # Application internals, configuration and data aren't for browsing: without
     # this, local/config-roles.inc (the role passwords) is served as text.
     location ~ ^/derbynet/(inc|ajax|sql|local|Data)(/|$) { return 404; }
-    location ~ (\.inc$|/\.(user|ht|git)) { return 404; }
+    location ~ (\.inc$|\.sqlite3?(-|$)|/\.(user|ht|git)) { return 404; }
 
     # Pages live in the top directory and virtual/; no other .php file ever runs.
     location ~ ^/derbynet/(virtual/)?[^/]+\.php(/.*)?$ {

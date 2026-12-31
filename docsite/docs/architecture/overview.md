@@ -24,7 +24,7 @@ A **cloud twin** mirrors the Pi for rehearsal and audience-facing replay.
 | Derby Display kiosks | Pi 4 + HDMI | DHCP | MQTT, HTTP (browser to PHP) |
 | LED Signs | ESP32 + BetaBrite | DHCP | MQTT (config), HTTP (discovery) |
 | HLS Feed | Pi or NUC | DHCP | RTSP (cameras) → HLS over HTTP |
-| Cloud Twin | VPS (`uisp.darketech.ca`) | external | HTTPS only, snapshot pull |
+| Cloud Twin | VPS | external | HTTPS only, snapshot pull |
 | Flutter App | phones | external | HTTPS to cloud twin |
 
 ---

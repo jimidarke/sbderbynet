@@ -2,12 +2,12 @@
 # derbyvps.sh — SBDerbyNet cloud VPS operations wrapper.
 #
 # One command for every routine VPS interaction: audit, bootstrap, deploy,
-# status, logs, backup, rollback, shutdown, restore-uisp.
+# status, logs, backup, rollback, shutdown.
 #
 # Design notes:
 #  * Backup-first on every deploy. Last 10 snapshots retained.
 #  * Pre/post validation gates abort on disk pressure, port collision,
-#    UISP not siloed, compose config errors, /health failures.
+#    compose config errors, /health failures.
 #  * Dry-run on every destructive command.
 #  * No external deps beyond ssh, rsync, jq (optional), openssl, tar, curl.
 #
@@ -21,7 +21,7 @@ CONFIG="$SCRIPT_DIR/derbyvps.config"
 LOG="$SCRIPT_DIR/.derbyvps-deploy.log"
 
 # ---------- Defaults (override in $CONFIG) ----------
-VPS_HOST="uisp.darketech.ca"
+VPS_HOST=""   # set it in $CONFIG
 VPS_PORT=22
 VPS_USER="claude"
 VPS_KEY="$HOME/.ssh/sbderby_vps_ed25519"
@@ -114,11 +114,6 @@ preflight() {
     die "non-docker process bound to 80/443/1883: $foreign_ports"
   fi
   ok "ports 80/443/1883 free or held by docker only"
-
-  local uisp_running
-  uisp_running=$(ssh_capture "sudo docker ps --filter label=com.docker.compose.project=unms -q 2>/dev/null | wc -l" || echo 0)
-  [[ "$uisp_running" -eq 0 ]] || die "UISP has $uisp_running running container(s) — run 'derbyvps shutdown' on UISP first"
-  ok "UISP siloed (no running containers)"
 }
 
 postflight() {
@@ -196,9 +191,6 @@ echo; echo "--- RESOURCES ---"; free -h; df -h /
 echo; echo "--- LISTENING TCP ---"; sudo ss -tlnp 2>/dev/null
 echo; echo "--- DOCKER (running) ---"; sudo docker ps --format "table {{.Names}}\t{{.Status}}"
 echo; echo "--- DOCKER (all) ---"; sudo docker ps -a --format "table {{.Names}}\t{{.Status}}"
-echo; echo "--- UISP STATE ---"
-sudo docker inspect $(sudo docker ps -aq --filter label=com.docker.compose.project=unms) \
-  --format "{{.Name}}: state={{.State.Status}} restart={{.HostConfig.RestartPolicy.Name}}" 2>/dev/null
 echo; echo "--- SBDERBYNET PATHS ---"
 ls -la /opt 2>/dev/null | grep -E "sbderbynet|derbynet" || echo "(no sbderbynet paths yet)"
 echo "Backups:"
@@ -356,6 +348,10 @@ do_rsync() {
   # serving the old content until the service is recreated.
   local rsync_opts=(-az --delete --inplace
     --exclude='.git'
+    # Private files on this computer: keys, rosters, databases, editor settings
+    --exclude='/SECURE' --exclude='/*official' --exclude='/backups'
+    --exclude='*.sqlite3' --exclude='*.sqlite3-*'
+    --exclude='.vscode' --exclude='.claude' --exclude='.venv'
     --exclude='timer/build' --exclude='timer/out' --exclude='timer/dist'
     --exclude='replay/build' --exclude='node_modules' --exclude='.DS_Store'
     --exclude='scripts/.derbyvps-deploy.log' --exclude='scripts/derbyvps.config'
@@ -672,27 +668,6 @@ fi
   esac
 }
 
-cmd_restore_uisp() {
-  section "Restore UISP"
-  confirm "Stop SBDerbyNet and restart UISP?" || die "aborted"
-  ssh_logged "cd $VPS_REPO_DIR/$COMPOSE_DIR_REL && sudo docker compose $COMPOSE_FILES down 2>/dev/null || true"
-  ssh_logged '
-    DISABLED=$(ls /etc/cron.d/unms-update.disabled-by-claude-* 2>/dev/null | head -1)
-    if [ -n "$DISABLED" ]; then
-      sudo mv "$DISABLED" /etc/cron.d/unms-update
-    fi
-    for c in unms-postgres unms-rabbitmq unms-fluentd unms-siridb \
-             unms-api unms-nginx unms-netflow unms-device-ws-1 ucrm; do
-      sudo docker update --restart=always "$c" >/dev/null 2>&1 || true
-    done
-    sudo docker start unms-postgres unms-rabbitmq unms-fluentd 2>/dev/null
-    sleep 5
-    sudo docker start unms-siridb unms-api unms-nginx unms-netflow ucrm unms-device-ws-1 2>/dev/null
-    sudo docker ps --filter label=com.docker.compose.project=unms --format "table {{.Names}}\t{{.Status}}"
-  '
-  ok "UISP restored"
-}
-
 cmd_feedback() {
   # Audience-feedback log written by audience/feedback-submit.php into the
   # audience volume. We read it through that container so we don't have
@@ -761,7 +736,7 @@ usage() {
 Usage: derbyvps.sh <command> [options]
 
 Commands:
-  audit                 Read-only host + docker + UISP + sync state.
+  audit                 Read-only host + docker + sync state.
   bootstrap [--force]   First-time setup: dirs, .env, broker users, build, up.
   deploy                Backup → rsync → up → validate. With --dry-run, preview rsync.
   status                Container state, /health, recent errors.
@@ -769,7 +744,6 @@ Commands:
   backup [tag]          Manual snapshot (default tag: manual-<timestamp>).
   rollback <tag>        Restore from a backup tag.
   shutdown              Clean down (volumes preserved).
-  restore-uisp          Tear down SBDerbyNet, bring UISP back up.
   stats-token <op>      Spectator-page token control.
                           show    — print current token + URLs + QR location
                           rotate  — mint new token, recreate stats-gen + caddy
@@ -794,7 +768,7 @@ Options:
 
 Configuration:
   Edit $CONFIG (gitignored). See $SCRIPT_DIR/derbyvps.config.example.
-  Defaults target uisp.darketech.ca / claude user / standard layout.
+  VPS_HOST has no default; the rest have.
 
 Logs:
   Local:  $LOG
@@ -818,6 +792,7 @@ done
 [[ ${#positional[@]} -ge 1 ]] || { usage; exit 1; }
 cmd="${positional[0]}"
 args=("${positional[@]:1}")
+[[ -n "$VPS_HOST" ]] || die "no server set: put VPS_HOST in $CONFIG (see derbyvps.config.example)"
 
 case "$cmd" in
   audit)        cmd_audit "${args[@]:-}" ;;
@@ -828,7 +803,6 @@ case "$cmd" in
   backup)       cmd_backup "${args[@]:-}" ;;
   rollback)     cmd_rollback "${args[@]:-}" ;;
   shutdown)     cmd_shutdown "${args[@]:-}" ;;
-  restore-uisp) cmd_restore_uisp "${args[@]:-}" ;;
   stats-token)  cmd_stats_token "${args[@]:-}" ;;
   splash)       cmd_splash "${args[@]:-}" ;;
   feedback)     cmd_feedback "${args[@]:-}" ;;

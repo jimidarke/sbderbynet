@@ -9,7 +9,7 @@ This doc is the **index** for the image-based deployment story. The pieces live 
 | **Race-day operator recovery instructions** | [`extras/imaging/INSTRUCTIONS.md`](../extras/imaging/INSTRUCTIONS.md) — 1-page sheet, source for the USB-stick PDF |
 | **Developer build pipeline + smoke-test checklist** | [`extras/imaging/README.md`](../extras/imaging/README.md) — `dtcooper/rpi-image-modifier` workflow, local builds via `act`, base-image pinning, USB-stick refresh |
 | **CI workflow** | [`.github/workflows/build-images.yml`](../.github/workflows/build-images.yml) — produces 3 `.img.xz` per push, publishes to GitHub Releases on tag |
-| **Audit that motivated this work** | [`docs/RACE_SYSTEM_AUDIT_2026-05.md`](RACE_SYSTEM_AUDIT_2026-05.md) — drift findings, hardening recommendations |
+| **Audit that motivated this work** | [`docs/archive/RACE_SYSTEM_AUDIT_2026-05.md`](archive/RACE_SYSTEM_AUDIT_2026-05.md) — drift findings, hardening recommendations |
 
 ## Hardware footprint
 

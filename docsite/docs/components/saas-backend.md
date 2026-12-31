@@ -5,7 +5,7 @@ Cloud backend planned for premium subscription features (push notifications, mul
 Lives at `extras/saasbox/api/`. Python (FastAPI), Docker, pytest harness.
 
 !!! note "Status"
-    The standalone SaaS backend is in pre-launch. The race-day cloud twin (`uisp.darketech.ca`) is a separate, working stack — see [VPS Procedures](../operations/vps-procedures.md). Don't confuse the two.
+    The standalone SaaS backend is in pre-launch. The race-day cloud twin is a separate, working stack — see [VPS Procedures](../operations/vps-procedures.md). Don't confuse the two.
 
 ---
 
