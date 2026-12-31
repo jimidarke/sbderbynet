@@ -208,6 +208,73 @@ sudo cat '"$VPS_DATA_DIR"'/.cloud_readonly 2>/dev/null || echo "(no sync sentine
 '
 }
 
+# Everything the stack needs on the host before it starts: used by both
+# bootstrap and deploy, and safe to repeat.
+prepare_host() {
+  # Ensure host directories that the production override bind-mounts into the
+  # stack exist. Idempotent — chmod 777 only widens permissions on first run.
+  info "ensuring public-stats host dir"
+  ssh_logged "
+    sudo mkdir -p /opt/derbynet/production/public-stats/tokens
+    sudo chmod 777 /opt/derbynet/production/public-stats /opt/derbynet/production/public-stats/tokens
+  "
+
+  # The web app and race server get production/web, not the data dir, so that
+  # neither can touch the Pi-synced race database. First time through, bring
+  # their config across. Votes and feedback likewise get a directory of their
+  # own, writable whatever uid the container's user turns out to be.
+  info "ensuring web + audience host dirs"
+  ssh_logged "
+    P=/opt/derbynet/production
+    sudo mkdir -p \$P/data/tenants \$P/web/imagery \$P/web/slides \$P/web/tenants \$P/audience/feedback
+    sudo chmod 777 \$P/data/tenants \$P/web \$P/web/imagery \$P/web/slides \$P/audience \$P/audience/feedback
+    for f in config-roles.inc config-url settings.lock; do
+      if sudo test -f \$P/data/\$f && ! sudo test -e \$P/web/\$f; then sudo cp -a \$P/data/\$f \$P/web/; fi
+    done
+    for d in imagery slides; do
+      if sudo test -d \$P/data/\$d; then sudo cp -an \$P/data/\$d/. \$P/web/\$d/; fi
+    done
+    if sudo test -f \$P/data/feedback/feedback.jsonl && ! sudo test -e \$P/audience/feedback/feedback.jsonl; then
+      sudo cp -a \$P/data/feedback/feedback.jsonl \$P/audience/feedback/
+    fi
+    if sudo test -f \$P/audience/feedback/feedback.jsonl; then
+      sudo chmod 666 \$P/audience/feedback/feedback.jsonl
+    fi
+  "
+
+  # The race server proves who it is to the web app with this token; without one,
+  # it can't log in, and heats can't be timed.
+  info "ensuring DERBYNET_INTERNAL_TOKEN is set in .env"
+  ssh_logged "
+    ENV_FILE=$VPS_REPO_DIR/$COMPOSE_DIR_REL/.env
+    if ! sudo grep -qE '^DERBYNET_INTERNAL_TOKEN=.+' \$ENV_FILE; then
+      sudo sed -i '/^DERBYNET_INTERNAL_TOKEN=/d' \$ENV_FILE
+      echo \"DERBYNET_INTERNAL_TOKEN=\$(openssl rand -hex 32)\" | sudo tee -a \$ENV_FILE >/dev/null
+    fi
+  "
+
+  # derbynet-stats-gen refuses to start without a token. Mint one on first
+  # deploy so postflight sees 5 containers running. Operator can rotate later
+  # via 'stats-token rotate' for race-day. Detects "missing OR empty" and
+  # only writes when needed — idempotent across redeploys.
+  info "ensuring LIVE_STATS_TOKEN is set in .env"
+  ssh_logged "
+    ENV_FILE=$VPS_REPO_DIR/$COMPOSE_DIR_REL/.env
+    if sudo test -f \$ENV_FILE; then
+      CUR=\$(sudo grep -E '^LIVE_STATS_TOKEN=' \$ENV_FILE 2>/dev/null | head -1 | cut -d= -f2-)
+      if [ -z \"\$CUR\" ]; then
+        NEW=\$(openssl rand -hex 12)
+        if sudo grep -q '^LIVE_STATS_TOKEN=' \$ENV_FILE; then
+          sudo sed -i \"s|^LIVE_STATS_TOKEN=.*|LIVE_STATS_TOKEN=\$NEW|\" \$ENV_FILE
+        else
+          echo \"LIVE_STATS_TOKEN=\$NEW\" | sudo tee -a \$ENV_FILE >/dev/null
+        fi
+        echo \"  auto-minted initial LIVE_STATS_TOKEN (use 'stats-token show' to print URL)\"
+      fi
+    fi
+  "
+}
+
 cmd_bootstrap() {
   local force=0
   for a in "$@"; do [[ "$a" == "--force" ]] && force=1; done
@@ -255,6 +322,8 @@ cmd_bootstrap() {
   # sudo prefix keeps the script callable from any sudoers user, regardless of
   # docker group membership. sudo's VAR=val syntax sets env for the invoked cmd.
   ssh_logged "cd $VPS_REPO_DIR/$COMPOSE_DIR_REL && sudo VIRTUAL_MQTT_PASS=$virtual_pass ./scripts/setup-mqtt-auth.sh derbynet $mqtt_pass"
+
+  prepare_host
 
   info "validating compose"
   ssh_logged "cd $VPS_REPO_DIR/$COMPOSE_DIR_REL && sudo docker compose $COMPOSE_FILES config -q"
@@ -329,57 +398,7 @@ cmd_deploy() {
 
   install_logrotate
 
-  # Ensure host directories that the production override bind-mounts into the
-  # stack exist. Idempotent — chmod 777 only widens permissions on first run.
-  info "ensuring public-stats host dir"
-  ssh_logged "
-    sudo mkdir -p /opt/derbynet/production/public-stats/tokens
-    sudo chmod 777 /opt/derbynet/production/public-stats /opt/derbynet/production/public-stats/tokens
-  "
-
-  # The web app and race server get production/web, not the data dir, so that
-  # neither can touch the Pi-synced race database. First time through, bring
-  # their config across. Votes and feedback likewise get a directory of their
-  # own, writable whatever uid the container's user turns out to be.
-  info "ensuring web + audience host dirs"
-  ssh_logged "
-    P=/opt/derbynet/production
-    sudo mkdir -p \$P/data/tenants \$P/web/imagery \$P/web/slides \$P/web/tenants \$P/audience/feedback
-    sudo chmod 777 \$P/data/tenants \$P/web \$P/web/imagery \$P/web/slides \$P/audience \$P/audience/feedback
-    for f in config-roles.inc config-url settings.lock; do
-      if sudo test -f \$P/data/\$f && ! sudo test -e \$P/web/\$f; then sudo cp -a \$P/data/\$f \$P/web/; fi
-    done
-    for d in imagery slides; do
-      if sudo test -d \$P/data/\$d; then sudo cp -an \$P/data/\$d/. \$P/web/\$d/; fi
-    done
-    if sudo test -f \$P/data/feedback/feedback.jsonl && ! sudo test -e \$P/audience/feedback/feedback.jsonl; then
-      sudo cp -a \$P/data/feedback/feedback.jsonl \$P/audience/feedback/
-    fi
-    if sudo test -f \$P/audience/feedback/feedback.jsonl; then
-      sudo chmod 666 \$P/audience/feedback/feedback.jsonl
-    fi
-  "
-
-  # derbynet-stats-gen refuses to start without a token. Mint one on first
-  # deploy so postflight sees 5 containers running. Operator can rotate later
-  # via 'stats-token rotate' for race-day. Detects "missing OR empty" and
-  # only writes when needed — idempotent across redeploys.
-  info "ensuring LIVE_STATS_TOKEN is set in .env"
-  ssh_logged "
-    ENV_FILE=$VPS_REPO_DIR/$COMPOSE_DIR_REL/.env
-    if sudo test -f \$ENV_FILE; then
-      CUR=\$(sudo grep -E '^LIVE_STATS_TOKEN=' \$ENV_FILE 2>/dev/null | head -1 | cut -d= -f2-)
-      if [ -z \"\$CUR\" ]; then
-        NEW=\$(openssl rand -hex 12)
-        if sudo grep -q '^LIVE_STATS_TOKEN=' \$ENV_FILE; then
-          sudo sed -i \"s|^LIVE_STATS_TOKEN=.*|LIVE_STATS_TOKEN=\$NEW|\" \$ENV_FILE
-        else
-          echo \"LIVE_STATS_TOKEN=\$NEW\" | sudo tee -a \$ENV_FILE >/dev/null
-        fi
-        echo \"  auto-minted initial LIVE_STATS_TOKEN (use 'stats-token show' to print URL)\"
-      fi
-    fi
-  "
+  prepare_host
 
   info "validating compose"
   ssh_logged "cd $VPS_REPO_DIR/$COMPOSE_DIR_REL && sudo docker compose $COMPOSE_FILES config -q" || {
