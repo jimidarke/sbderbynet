@@ -61,15 +61,13 @@ if (count($ex) > 1) {
 }
 
 // Security: confirm the page is under the kiosks directory
-$self = dirname(realpath($_SERVER['SCRIPT_FILENAME']));
-$resolved = realpath($self.'/'.$page);
-$kiosks_dir = $self.DIRECTORY_SEPARATOR.'kiosks';
-if (!$resolved || strpos($resolved, $kiosks_dir) !== 0) {
+$resolved = resolve_kiosk_page($page);
+if ($resolved === false) {
   header('HTTP/1.1 403 Forbidden');
   echo 'Invalid kiosk page.';
   exit();
 }
 
 session_write_close();
-require($page);
+require($resolved);
 ?>

@@ -12,8 +12,10 @@ if (!isset($_GET['address']) && !isset($_GET['page'])) {
 }
 
 // The award presentation kiosk wants to reset the current award when it starts
-// up.
-@$_SESSION['permissions'] |= PRESENT_AWARDS_PERMISSION;
+// up.  (Not in the cloud, where anyone at all can open this page.)
+if (empty($_SERVER['DERBYNET_CLOUD_MODE'])) {
+  @$_SESSION['permissions'] |= PRESENT_AWARDS_PERMISSION;
+}
 
 session_write_close();
 
@@ -31,34 +33,16 @@ function kiosk_parameters() {
 // kiosk page they want to see.
 if (isset($_GET['page'])) {
   $g_kiosk_address = 'page-param';
-  // Confirm the requested page falls under the kiosks directory
-  // (Thank you, https://chocapikk.com !)
-  $self = dirname(realpath($_SERVER['SCRIPT_FILENAME']));
-  $page = realpath($self.'/'.$_GET['page']);
-  // Shorthand: allow a bare kiosk name (e.g. ?page=adhoc-leaderboard) by
-  // resolving it under kiosks/ with an optional .kiosk extension.
-  if ($page === false) $page = realpath($self.'/kiosks/'.$_GET['page']);
-  if ($page === false) $page = realpath($self.'/kiosks/'.$_GET['page'].'.kiosk');
-  // If still unresolved, fall back safely. CRITICAL: a false $page makes the
-  // dirname() walk below spin forever (dirname('') never hits the break
-  // conditions) → 30s CPU loop → HTTP 500. The path-validation loop still runs.
-  if ($page === false) $page = $self.'/kiosks/identify.kiosk';
-  $kiosks_dir = $self.DIRECTORY_SEPARATOR.'kiosks';
-  for ($i = 1; true; ++$i) {
-    $dir = dirname($page, $i);
-    if ($dir == "/" || $dir == ".") {
-      $page = 'kiosks/identify.kiosk';
-      break;
-    }
-    if ($dir == $kiosks_dir) {
-      break;
-    }
-  }
-  require($page);
+  // resolve_kiosk_page confirms the requested page falls under the kiosks
+  // directory.  (Thank you, https://chocapikk.com !)
+  $page = resolve_kiosk_page($_GET['page']);
+  require($page === false ? 'kiosks/identify.kiosk' : $page);
 } else {
   $g_kiosk_address = address_for_current_kiosk();
   $kpage = kiosk_page($g_kiosk_address);
   $g_kiosk_parameters_string = $kpage['params'];
-  require($kpage['page']);
+  // The page comes from the database, but isn't trusted on that account.
+  $page = resolve_kiosk_page($kpage['page']);
+  require($page === false ? 'kiosks/identify.kiosk' : $page);
 }
 ?>

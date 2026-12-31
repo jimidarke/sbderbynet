@@ -100,6 +100,45 @@ function madlib_string($addr) {
   return $adjs[$crc % count($adjs)]." ".$nouns[($crc >> 16) % count($nouns)];
 }
 
+// Kiosk pages get executed as PHP, so only .kiosk files that are actually in
+// one of the kiosks directories are acceptable.  $page may carry the leading
+// '!' (reload) and trailing '#params' markers used in the Kiosks table.
+//
+// Returns the page's full path, or false if it's not acceptable.
+function resolve_kiosk_page($page) {
+  if (!is_string($page) || strpos($page, "\0") !== false) {
+    return false;
+  }
+  $page = explode('#', ltrim($page, '!'), 2)[0];
+  if ($page === '') {
+    return false;
+  }
+  $root = dirname(__DIR__);
+  $kiosk_dirs = array(realpath($root.DIRECTORY_SEPARATOR.'kiosks'));
+  if (empty($_SERVER['DERBYNET_CLOUD_MODE'])) {
+    // Locally-added kiosk pages; not on the shared cloud server.
+    $configdir = isset($_SERVER['DERBYNET_CONFIG_DIR']) ? $_SERVER['DERBYNET_CONFIG_DIR'] : 'local';
+    $kiosk_dirs[] = realpath($configdir.DIRECTORY_SEPARATOR.'kiosks');
+  }
+  $candidates = array($page,
+                      $root.DIRECTORY_SEPARATOR.$page,
+                      // Shorthand: just the kiosk's name
+                      $root.DIRECTORY_SEPARATOR.'kiosks'.DIRECTORY_SEPARATOR.$page,
+                      $root.DIRECTORY_SEPARATOR.'kiosks'.DIRECTORY_SEPARATOR.$page.'.kiosk');
+  foreach ($candidates as $candidate) {
+    $path = realpath($candidate);
+    if ($path === false || !is_file($path) || substr($path, -6) !== '.kiosk') {
+      continue;
+    }
+    foreach ($kiosk_dirs as $dir) {
+      if ($dir !== false && strpos($path, $dir.DIRECTORY_SEPARATOR) === 0) {
+        return $path;
+      }
+    }
+  }
+  return false;
+}
+
 // Splits $row['params'] into separate ['page'] and ['params'] fields.
 function parse_kiosk_params(&$row) {
   $ex = explode('#', $row['page'], 2);

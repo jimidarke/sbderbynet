@@ -11,7 +11,17 @@
 
 require_once('inc/kiosks.inc');
 
-if (have_permission(CONTROL_RACE_PERMISSION)) {
+$bad_page = false;
+foreach (array('page', 'all') as $key) {
+  // An empty page un-assigns the kiosk
+  if (!empty($_POST[$key]) && resolve_kiosk_page($_POST[$key]) === false) {
+    $bad_page = true;
+  }
+}
+
+if ($bad_page && have_permission(CONTROL_RACE_PERMISSION)) {
+  json_failure('bad-page', "Not a kiosk page.");
+} else if (have_permission(CONTROL_RACE_PERMISSION)) {
   if (isset($_POST['page']) || isset($_POST['params'])) {
     if (isset($_POST['page'])) {
       $page = $_POST['page'];
