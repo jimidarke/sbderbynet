@@ -18,7 +18,7 @@ $limit_to_roundid = false;
 if (isset($as_kiosk)) {
   $params = kiosk_parameters();
   if (isset($params['roundid'])) {
-    $limit_to_roundid = $params['roundid'];
+    $limit_to_roundid = intval($params['roundid']);
   }
 }
 ?><!DOCTYPE html>
@@ -105,7 +105,7 @@ $sql = 'SELECT RegistrationInfo.racerid,'
                          'Classes', 'Rounds.classid = Classes.classid')
     .' WHERE Rounds.roundid = RaceChart.roundid'
     .($limit_to_roundid !== false ? " AND Rounds.roundid = $limit_to_roundid" : '')
-    .(isset($_GET['racerid']) ? " AND RaceChart.racerid = $_GET[racerid]" : '')
+    .(isset($_GET['racerid']) ? " AND RaceChart.racerid = ".intval($_GET['racerid']) : '')
     .' ORDER BY '
     .(schema_version() >= 2 ? 'Classes.sortorder, ' : '')
     .'class, round, lastname, firstname, carnumber, resultid, lane';

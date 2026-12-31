@@ -74,4 +74,4 @@ testing/test-security-cloud.sh http://localhost/derbynet       # attacks on the 
 testing/test-audience-voting.sh http://live.localhost/TOKEN    # voting, with an open ballot
 ```
 
-Against the code from before December 2026, 33 of the first script's 40 attacks worked.
+Against the code from before December 2026, most of the first script's 47 attacks worked.

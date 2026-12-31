@@ -1258,8 +1258,8 @@ function render_virtual_timer_display(virtual_display) {
     var laneDiv = $('<div class="virtual-lane"></div>')
       .append('<span class="lane-label">Lane ' + lane + '</span>')
       .append('<div class="lane-led ' + ledClass + '"></div>')
-      .append('<div class="seven-segment">' + (data.pinny || '----') + '</div>')
-      .append('<div class="seven-segment">' + (data.time || '') + '</div>');
+      .append($('<div class="seven-segment"></div>').text(data.pinny || '----'))
+      .append($('<div class="seven-segment"></div>').text(data.time || ''));
 
     container.append(laneDiv);
   }
@@ -1438,7 +1438,8 @@ function showTimerHealthWarning(healthStatus, healthMessage, raceIntegrity) {
 
   // Update warning div classes and content
   warningDiv.className = `health-warning health-${displayStatus}`;
-  warningDiv.innerHTML = `<span class="warning-icon">&#9888;</span> ${messages.join(' | ')}`;
+  warningDiv.innerHTML = '<span class="warning-icon">&#9888;</span> ';
+  warningDiv.append(messages.join(' | '));
   warningDiv.style.display = 'block';
 }
 

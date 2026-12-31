@@ -3,9 +3,13 @@
 json_out('timestamp', array('ymd' => date('Y-m-d H:i:s'),
                             'time' => time()));
 
+require_once('inc/token.inc');
+
 $race_info = array();
 foreach ($db->query('SELECT * FROM RaceInfo') as $row) {
-  $race_info[$row['itemkey']] = $row['itemvalue'];
+  if (!in_array($row['itemkey'], secret_settings())) {
+    $race_info[$row['itemkey']] = $row['itemvalue'];
+  }
 }
 json_out('race_info', $race_info);
 

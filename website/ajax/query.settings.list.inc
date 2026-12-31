@@ -5,7 +5,8 @@
 // innocuous settings, so callers without set-up permission only get these:
 $public_settings = array('balloting');
 // ... and nobody gets these:
-$secret_settings = array('mcheckin-token-key');
+require_once('inc/token.inc');
+$secret_settings = secret_settings();
 
 $all_settings_visible = have_permission(SET_UP_PERMISSION);
 

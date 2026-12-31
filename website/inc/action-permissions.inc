@@ -175,7 +175,7 @@ function query_permission_table() {
     'slide.next' => ACTION_PUBLIC,
     'snapshot.get' => SET_UP_PERMISSION,
     'standings.reveal' => ACTION_PUBLIC,
-    'stats' => ACTION_PUBLIC,
+    'stats' => SET_UP_PERMISSION,
     'tenant-list.nodata' => ACTION_PUBLIC,
     'timer.log' => SET_UP_PERMISSION,
     'timer.settings' => ACTION_PUBLIC,

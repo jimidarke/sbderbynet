@@ -4,7 +4,10 @@
 // in order to have full control over the Content-Type headers, without
 // interference from action.php.
 
+require_once('inc/authorize.inc');
 require_once('inc/preferences.inc');
+// Preferences include the ballot password.
+require_permission(SET_UP_PERMISSION);
 session_write_close();
 
 header('Content-Type: text/plain');

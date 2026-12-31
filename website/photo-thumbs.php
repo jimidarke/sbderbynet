@@ -139,7 +139,7 @@ var g_photo_repo_name = '<?php echo $photo_repository->name(); ?>';
           $url .= "&amp;racerid=$_GET[racerid]";
         }
         if (isset($_GET['back'])) {
-          $url .= "&amp;back=$_GET[back]";
+          $url .= '&amp;back='.urlencode($_GET['back']);
         }
         echo "<a id='other-button' class='button_link' href='$url'>";
         echo   $other_repo == 'head' ? 'Racers' : 'Cars';

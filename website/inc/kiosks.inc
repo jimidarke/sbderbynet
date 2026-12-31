@@ -18,6 +18,12 @@ function ensure_kiosk_public_column() {
   }
 }
 
+// Anyone can announce themselves as a kiosk, and the address they choose is shown
+// to the race coordinator, so leave out anything that could be read as HTML.
+function clean_kiosk_address($addr) {
+  return is_string($addr) ? substr(preg_replace('/[<>"\'&\\\\`\x00-\x1f]/', '', $addr), 0, 100) : '';
+}
+
 // Compute a string that acts as the "address" for the kiosk that invoked the
 // current page.
 function address_for_current_kiosk() {
@@ -43,7 +49,7 @@ function address_for_current_kiosk() {
     $addr = $_SERVER['REMOTE_ADDR'].'+'.$port;
     $_SESSION['address'] = $addr;
   }
-  return $addr;
+  return clean_kiosk_address($addr);
 }
 
 function madlib_string($addr) {
@@ -160,6 +166,7 @@ function parse_kiosk_params(&$row) {
 // 'params' (a customization string).
 function kiosk_page($addr) {
   global $db;
+  $addr = clean_kiosk_address($addr);
   do {  // Retry loop to allow for having to create the table
     $retry = false;
     try {

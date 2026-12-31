@@ -212,20 +212,21 @@ function updateDeviceStatusTable(devices) {
     sortedDevices.forEach(device => {
         
         const row = document.createElement("tr");
+        const e = value => $("<i/>").text(value === undefined ? "" : value).html();
         row.innerHTML = `
-            <td>${device.device_name}</td>
-            <td>${device.serial}</td>
-            <td>${formatUptime(device.uptime)}</td>
-            <td>${device.ip_address}</td>
-            <td>${device.wifi_signal}%</td>
-            <td>${device.battery}%</td>
-            <td>${device.temperature}°C</td>
-            <td>${device.memory}MB</td>
-            <td>${device.disk}GB</td>
-            <td>${device.cpu}%</td>
-            <td>${formatTimestamp(device.last_updated)}</td>
+            <td>${e(device.device_name)}</td>
+            <td>${e(device.serial)}</td>
+            <td>${e(formatUptime(device.uptime))}</td>
+            <td>${e(device.ip_address)}</td>
+            <td>${e(device.wifi_signal)}%</td>
+            <td>${e(device.battery)}%</td>
+            <td>${e(device.temperature)}°C</td>
+            <td>${e(device.memory)}MB</td>
+            <td>${e(device.disk)}GB</td>
+            <td>${e(device.cpu)}%</td>
+            <td>${e(formatTimestamp(device.last_updated))}</td>
         `;
-            // <td>${device.mac_address}</td>
+            // <td>${e(device.mac_address)}</td>
         tbody.appendChild(row);
     });
 }

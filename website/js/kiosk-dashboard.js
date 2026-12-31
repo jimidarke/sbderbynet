@@ -271,14 +271,10 @@ function generate_kiosk_control(index, kiosk, pages) {
   kiosk_ident.find(".kiosk_control_name").text(kiosk.name);
   kiosk_ident.find(".kiosk_control_address")
     .text(kiosk.madlib).toggleClass("de-emphasize", kiosk.name.length > 0);
-  kiosk_ident.append('<input type="button"'
-                     + ' onclick="show_kiosk_naming_modal(\''
-                     + (kiosk.address
-                        ? kiosk.address.toString().replace(/"/g, '&quot;').replace(/'/, "\\'")
-                        : '')
-                     + '\', \'' + kiosk.name.replace(/"/g, '&quot;').replace(/'/, "\\'")
-                     + '\')"'
-                     + ' value="Assign Name"/>');
+  kiosk_ident.append($('<input type="button" value="Assign Name"/>')
+                     .on('click', function() {
+                       show_kiosk_naming_modal(kiosk.address || '', kiosk.name);
+                     }));
   if (kiosk.age > 5) {
     kiosk_ident.append(
       $("<p class=\"last_contact\"/>").text("Last contact: " + kiosk.age + "s ago"));
@@ -293,10 +289,9 @@ function generate_kiosk_control(index, kiosk, pages) {
 
   var kiosk_select = $("<div class='kiosk-select'/>");
   kiosk_select.append("<label for=\"kiosk-page-" + index + "\">Displaying:</label>");
-  var sel = $("<select name=\"kiosk-page-" + index + "\"" 
-              + " data-kiosk-address=\"" + kiosk.address + "\"" 
+  var sel = $("<select name=\"kiosk-page-" + index + "\""
               + " onchange=\"handle_assign_kiosk_page_change(this)\""
-              + "/>");
+              + "/>").attr('data-kiosk-address', kiosk.address);
   for (var i = 0; i < pages.length; ++i) {
     opt = $("<option value=\"" + pages[i].full + "\">" + pages[i].brief + "</option>");
     if (kiosk.page == pages[i].full) {
