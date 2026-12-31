@@ -75,20 +75,21 @@ curl_getj "action.php?query=award.list" \
 
 
 ## Re-run the heats with different times, to create a tie for 3rd place in Three
+## (Three-B and Three-D get the same four times, given our scheduler's lineup)
 
 curl_postj action.php "action=database.purge&purge=results" | check_jsuccess
 
 curl_postj action.php "action=heat.select&roundid=1&now_racing=1" | check_jsuccess
 
 run_heat 1 1   2.6158 3.7824 2.0463 2.0036
-run_heat 1 2   2.1873 2.7640 3.3222 2.7619
+run_heat 1 2   2.1873 2.7640 3.274  2.7619
 run_heat 1 3   3.5283 3.2649 2.3900 2.1653
 run_heat 1 4   3.6831 3.9044 3.2217 3.2740
 run_heat 1 5   1.010  2.503  1.170  2.508
 run_heat 1 6   2.502  2.914  5.518  1.09
-run_heat 1 7   2.803  1.050  2.519  2.510
-run_heat 1 8   2.8102 4.506  3.020  3.011
-run_heat 1 9   3.751  3.123  3.489  3.344
+run_heat 1 7   2.803  1.050  2.519  2.8102
+run_heat 1 8   2.8102 3.648  3.020  3.011
+run_heat 1 9   3.474  3.123  3.489  3.344
 run_heat 1 10  3.178  3.648  3.843  3.805
 run_heat 1 11  3.647  3.093  3.248  3.349
 run_heat 1 12  3.085  3.576  3.474  3.451 x
