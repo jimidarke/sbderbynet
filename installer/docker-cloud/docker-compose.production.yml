@@ -7,8 +7,10 @@
 # Volume override: production replaces the default named volume `derbynet_data`
 # with a bind mount at /opt/derbynet/production/data so that cloud-sync.sh
 # (running on the Pi over scp) writes the synced DB + .cloud_readonly sentinel
-# directly into the path the containers read from. This must be created on
-# the VPS before bringing the stack up:
+# directly into the path stats-gen reads from. The web app and race server see
+# only data/tenants, plus their own config in production/web; `derbyvps.sh
+# deploy` creates that. The data directory must be created on the VPS before
+# bringing the stack up:
 #
 #     sudo mkdir -p /opt/derbynet/production/data
 #     sudo chmod 777 /opt/derbynet/production/data
@@ -17,19 +19,22 @@
 #
 # After this override is applied, the cloud-sync.sh defaults
 # (CLOUD_DB_PATH=/opt/derbynet/production/data/derbynet.sqlite3) line up with
-# what the PHP container reads at /var/lib/derbynet/derbynet.sqlite3 and
-# /var/lib/derbynet/.cloud_readonly.
+# what stats-gen reads at /var/lib/derbynet/derbynet.sqlite3.
 
 services:
   derbynet-web:
     image: ghcr.io/${GITHUB_OWNER:-sbderbynet}/sbderbynet-web:latest
     volumes:
-      - /opt/derbynet/production/data:/var/lib/derbynet
+      # Only the sandboxes and server config, NOT the parent directory: that
+      # holds the Pi-synced race database the spectator pages are made from.
+      - /opt/derbynet/production/web:/var/lib/derbynet
+      - /opt/derbynet/production/data/tenants:/var/lib/derbynet/tenants
 
   race-server:
     image: ghcr.io/${GITHUB_OWNER:-sbderbynet}/sbderbynet-server:latest
     volumes:
-      - /opt/derbynet/production/data:/var/lib/derbynet
+      - /opt/derbynet/production/web:/var/lib/derbynet
+      - /opt/derbynet/production/data/tenants:/var/lib/derbynet/tenants
 
   # Spectator-pages bind: a separate host directory keeps generator output
   # outside /var/lib/derbynet, so it doesn't collide with the Pi → cloud
@@ -44,6 +49,12 @@ services:
     volumes:
       - /opt/derbynet/production/data:/var/lib/derbynet:ro
       - /opt/derbynet/production/public-stats:/out
+
+  # Votes and feedback, kept outside the race data.
+  derbynet-audience:
+    volumes:
+      - /opt/derbynet/production/audience:/data
+      - /opt/derbynet/production/public-stats:/srv/public-stats:ro
 
   caddy:
     volumes:

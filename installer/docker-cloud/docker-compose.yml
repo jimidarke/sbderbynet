@@ -29,6 +29,7 @@ services:
       - caddy_config:/config
     networks:
       - derbynet_net
+      - audience_net
     depends_on:
       derbynet-web:
         condition: service_started
@@ -106,6 +107,8 @@ services:
       # doesn't erase the evidence right when you need it.
       - derbynet_web_nginx_logs:/var/log/nginx
       - derbynet_web_php_logs:/var/log/php83
+    security_opt:
+      - no-new-privileges:true
     networks:
       - derbynet_net
     depends_on:
@@ -202,13 +205,52 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Audience voting and feedback, for the spectator pages. Shares a network only
+  # with Caddy, and reads only what's published to spectators anyway, so breaking
+  # into it gets nobody any nearer the race. See docs/PUBLIC_STATS.md.
+  derbynet-audience:
+    build:
+      context: ../..
+      dockerfile: installer/docker-cloud/Dockerfile.audience
+    container_name: derbynet-audience
+    expose:
+      - "9000"
+    environment:
+      - AUDIENCE_DATA_DIR=/data
+      - BALLOT_FILE=/srv/public-stats/current/ballot.json
+    volumes:
+      - audience_data:/data
+      - public_stats:/srv/public-stats:ro
+    networks:
+      - audience_net
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 64
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 networks:
   derbynet_net:
+    driver: bridge
+  audience_net:
     driver: bridge
 
 volumes:
   derbynet_data:
     name: derbynet_data
+  # Audience votes and feedback
+  audience_data:
+    name: audience_data
   caddy_data:
     name: caddy_data
   caddy_config:

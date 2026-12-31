@@ -1,0 +1,34 @@
+# Audience voting and feedback for the public spectator pages.  Just php-fpm;
+# Caddy talks FastCGI to it directly.  Deliberately knows nothing about the race
+# app: no website code, no race database, no broker.  See docs/PUBLIC_STATS.md.
+
+FROM alpine:3.19
+
+RUN apk add --no-cache php83 php83-fpm php83-pdo php83-pdo_sqlite php83-mbstring \
+ && mkdir -m 755 /data && chown nobody:nobody /data
+
+RUN cat > /etc/php83/php-fpm.d/www.conf <<'CONF'
+[www]
+listen = 9000
+pm = static
+pm.max_children = 12
+pm.max_requests = 1000
+clear_env = no
+catch_workers_output = yes
+decorate_workers_output = no
+security.limit_extensions = .php
+php_admin_value[memory_limit] = 32M
+php_admin_value[post_max_size] = 8K
+php_admin_flag[file_uploads] = off
+php_admin_flag[display_errors] = off
+php_admin_flag[log_errors] = on
+php_admin_flag[expose_php] = off
+CONF
+RUN sed -i 's#^;*error_log *=.*#error_log = /dev/stderr#; s#^;*pid *=.*#pid = /tmp/php-fpm.pid#' /etc/php83/php-fpm.conf
+
+COPY installer/docker-cloud/audience/ /srv/audience/
+
+USER nobody
+VOLUME /data
+EXPOSE 9000
+CMD ["php-fpm83", "-F"]

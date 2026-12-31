@@ -710,6 +710,52 @@ render_template "$SELF_DIR/template-myraces.html"  "$TMP_DIR/myraces.html"  EMPT
 # marker) and no version-bump refresh in the template. See docs/PUBLIC_STATS.md.
 render_template "$SELF_DIR/template-feedback.html" "$TMP_DIR/feedback.html" EMPTY_BODY
 
+# ---- 6b. Audience voting ------------------------------------------------------
+# ballot.json says whether voting is open (set on the Pi's judging page) and what
+# may be voted for: awards, and eligible pinnies with their age group.  Never
+# names.  The page and the derbynet-audience service both read it.  "event" keeps
+# one event's votes apart from another's; it's derived from the token, which
+# changes per event, without giving the token away.
+VOTE_EVENT=$(printf 'vote:%s' "$TOKEN" | sha256sum | cut -c1-12)
+BALLOT=$(sql "
+  WITH racer AS (
+    SELECT printf('%04d', CAST(r.carnumber AS INTEGER)) AS pinny, r.classid, r.rankid,
+           COALESCE(c.class, '') AS class
+      FROM RegistrationInfo r LEFT JOIN Classes c ON c.classid = r.classid
+     WHERE CAST(r.carnumber AS INTEGER) > 0 AND COALESCE(r.exclude, 0) = 0),
+  award AS (
+    SELECT a.awardid, a.awardname, a.sort, b.depth, COALESCE(a.classid, 0) AS classid,
+           COALESCE(a.rankid, 0) AS rankid,
+           ',' || COALESCE(c.constituents, '') || ',' AS constituents
+      FROM BallotAwards b JOIN Awards a ON a.awardid = b.awardid
+           LEFT JOIN Classes c ON c.classid = a.classid
+     WHERE b.depth > 0)
+  SELECT json_object(
+    'event', '$VOTE_EVENT',
+    'open', json(CASE WHEN COALESCE((SELECT itemvalue FROM RaceInfo WHERE itemkey = 'balloting'), 'closed') = 'open'
+                      THEN 'true' ELSE 'false' END),
+    'awards', (SELECT json_group_array(json(j)) FROM (
+        SELECT json_object('id', awardid, 'name', awardname, 'max', depth,
+                 'choices', (SELECT json_group_array(pinny) FROM (
+                    SELECT DISTINCT pinny FROM racer
+                     WHERE (award.classid = 0 OR racer.classid = award.classid
+                            OR instr(award.constituents, ',' || racer.classid || ',') > 0)
+                       AND (award.rankid = 0 OR racer.rankid = award.rankid)
+                     ORDER BY pinny))) AS j
+          FROM award ORDER BY sort, awardid)),
+    'groups', (SELECT json_group_object(pinny, class) FROM racer));" || true)
+# No database yet, or one without balloting tables (ad-hoc racing): closed.
+[ -n "$BALLOT" ] || BALLOT="{\"event\":\"$VOTE_EVENT\",\"open\":false,\"awards\":[],\"groups\":{}}"
+printf '%s\n' "$BALLOT" > "$TMP_DIR/ballot.json"
+render_template "$SELF_DIR/template-vote.html" "$TMP_DIR/vote.html" EMPTY_BODY
+
+# The other pages offer a "Vote" button only while voting is open.
+case "$BALLOT" in
+    *'"open":true'*) VOTE_HIDDEN='' ;;
+    *) VOTE_HIDDEN=' style="display:none"' ;;
+esac
+find "$TMP_DIR" -name '*.html' -exec sed -i "s|{{VOTE_HIDDEN}}|$VOTE_HIDDEN|g" {} +
+
 # Generator-side health snapshot (no token leakage).
 cat > "$TMP_DIR/health.json" <<EOF
 {"generated_at":"$GEN_AT","round_id":"${ROUND_ID:-}","heat":"${HEAT_NOW:-}","state":"${STATE:-}","db_mtime":"$DB_MTIME","version":"$VERSION"}
@@ -723,7 +769,7 @@ printf '%s\n' "$VERSION" > "$TMP_DIR/version.txt"
 mkdir -p "$DEST_DIR"
 # Move the contents into place — DEST_DIR may already exist for the same token,
 # so swap files individually rather than the directory.
-for f in schedule.html recent.html myraces.html feedback.html health.json version.txt; do
+for f in schedule.html recent.html myraces.html feedback.html vote.html ballot.json health.json version.txt; do
     mv -f "$TMP_DIR/$f" "$DEST_DIR/$f"
 done
 

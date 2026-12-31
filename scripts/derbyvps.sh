@@ -33,7 +33,7 @@ BACKUP_RETENTION=10
 COMPOSE_DIR_REL="installer/docker-cloud"
 COMPOSE_FILES="-f docker-compose.yml -f docker-compose.production.yml"
 HEALTH_URL="http://localhost/health"
-EXPECTED_SERVICES_MIN=5
+EXPECTED_SERVICES_MIN=6
 DERBYNET_CLOUD_MODE="public"
 
 [[ -f "$CONFIG" ]] && source "$CONFIG"
@@ -168,6 +168,11 @@ do_backup() {
       sudo bash -c 'cd $VPS_REPO_DIR/$COMPOSE_DIR_REL && docker compose $COMPOSE_FILES ps -a' \
         > /tmp/compose.state.txt 2>&1 || true
       sudo mv /tmp/compose.state.txt $VPS_BACKUP_DIR/$tag/
+    fi
+    # Kept for safety, but rollback leaves these alone: votes and feedback
+    # shouldn't vanish because a deploy went wrong.
+    if [ -d /opt/derbynet/production/audience ]; then
+      sudo tar -czf $VPS_BACKUP_DIR/$tag/audience.tgz -C /opt/derbynet/production audience web
     fi
     if [ -d $VPS_DATA_DIR ]; then
       sudo tar -czf $VPS_BACKUP_DIR/$tag/data.tgz -C \"\$(dirname $VPS_DATA_DIR)\" \"\$(basename $VPS_DATA_DIR)\"
@@ -332,19 +337,26 @@ cmd_deploy() {
     sudo chmod 777 /opt/derbynet/production/public-stats /opt/derbynet/production/public-stats/tokens
   "
 
-  # The audience-feedback log (website/feedback-submit.php appends to
-  # <data>/feedback/feedback.jsonl in the bind-mounted data dir) is written by the
-  # derbynet-web php-fpm user. Provision the dir 0777 and any existing log 0666 so
-  # writes succeed regardless of that user's uid — a web-image rebuild can shift
-  # the uid and otherwise leaves the pre-existing (old-uid-owned) dir+file
-  # unwritable, which surfaces as 'write_failed' 500s on submit. Re-applied every
-  # deploy so it self-heals. Append-only, non-sensitive forensic log.
-  info "ensuring audience-feedback dir is writable"
+  # The web app and race server get production/web, not the data dir, so that
+  # neither can touch the Pi-synced race database. First time through, bring
+  # their config across. Votes and feedback likewise get a directory of their
+  # own, writable whatever uid the container's user turns out to be.
+  info "ensuring web + audience host dirs"
   ssh_logged "
-    sudo mkdir -p /opt/derbynet/production/data/feedback
-    sudo chmod 777 /opt/derbynet/production/data/feedback
-    if sudo test -f /opt/derbynet/production/data/feedback/feedback.jsonl; then
-      sudo chmod 666 /opt/derbynet/production/data/feedback/feedback.jsonl
+    P=/opt/derbynet/production
+    sudo mkdir -p \$P/data/tenants \$P/web/imagery \$P/web/slides \$P/web/tenants \$P/audience/feedback
+    sudo chmod 777 \$P/data/tenants \$P/web \$P/web/imagery \$P/web/slides \$P/audience \$P/audience/feedback
+    for f in config-roles.inc config-url settings.lock; do
+      if sudo test -f \$P/data/\$f && ! sudo test -e \$P/web/\$f; then sudo cp -a \$P/data/\$f \$P/web/; fi
+    done
+    for d in imagery slides; do
+      if sudo test -d \$P/data/\$d; then sudo cp -an \$P/data/\$d/. \$P/web/\$d/; fi
+    done
+    if sudo test -f \$P/data/feedback/feedback.jsonl && ! sudo test -e \$P/audience/feedback/feedback.jsonl; then
+      sudo cp -a \$P/data/feedback/feedback.jsonl \$P/audience/feedback/
+    fi
+    if sudo test -f \$P/audience/feedback/feedback.jsonl; then
+      sudo chmod 666 \$P/audience/feedback/feedback.jsonl
     fi
   "
 
@@ -663,12 +675,12 @@ cmd_restore_uisp() {
 }
 
 cmd_feedback() {
-  # Audience-feedback log written by website/feedback-submit.php into the
-  # derbynet_data volume. We read it through the web container so we don't have
+  # Audience-feedback log written by audience/feedback-submit.php into the
+  # audience volume. We read it through that container so we don't have
   # to know the host-side bind path. See docs/PUBLIC_STATS.md.
   local sub="${1:-show}"
-  local container="derbynet-web"
-  local remote_file="/var/lib/derbynet/feedback/feedback.jsonl"
+  local container="derbynet-audience"
+  local remote_file="/data/feedback/feedback.jsonl"
 
   case "$sub" in
     show)
@@ -706,6 +718,24 @@ sudo docker exec $container sh -c 'tail -n 5 $remote_file'
   esac
 }
 
+cmd_votes() {
+  # Tally of audience votes. See docs/PUBLIC_STATS.md.
+  section "Audience votes"
+  SSH "sudo docker exec derbynet-audience php83 /srv/audience/tally.php"
+}
+
+cmd_tenant_password() {
+  local slug="${1:-}"
+  [[ "$slug" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || die "usage: derbyvps.sh tenant-password <sandbox name>"
+  confirm "Give sandbox '$slug' a new password? Any old one stops working." || die "aborted"
+  # Straight to the terminal: ssh_logged and ssh_capture would put it in a log.
+  local password
+  password=$(SSH "sudo docker exec derbynet-web php83 /var/www/html/inc/set-tenant-password.php $slug") \
+    || die "couldn't set a password for '$slug'"
+  log "new password set for sandbox $slug"
+  printf 'New password for %s: %s\n' "$slug" "$password"
+}
+
 # ---------- Argument parsing ----------
 usage() {
   cat <<USAGE
@@ -732,6 +762,9 @@ Commands:
   feedback <op>         Audience-feedback log control.
                           show    — submission count + last 5 entries (default)
                           dump    — download feedback.jsonl to ./derby-feedback.jsonl
+  votes                 Tally the audience votes, and flag suspicious addresses.
+  tenant-password <name>  Give a sandbox a new password, and print it. Sandboxes
+                          without one are locked.
 
 Options:
   --dry-run             Preview destructive ops; no remote changes.
@@ -780,5 +813,7 @@ case "$cmd" in
   stats-token)  cmd_stats_token "${args[@]:-}" ;;
   splash)       cmd_splash "${args[@]:-}" ;;
   feedback)     cmd_feedback "${args[@]:-}" ;;
+  votes)        cmd_votes ;;
+  tenant-password) cmd_tenant_password "${args[@]:-}" ;;
   *) usage; die "unknown command: $cmd" ;;
 esac

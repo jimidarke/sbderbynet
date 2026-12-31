@@ -11,8 +11,27 @@
 # Override the hostname via the CADDY_HOST env var if you ever move this
 # stack to a different domain.
 
+
+# The PHP app never sees HTTPS (Caddy terminates it), so it can't mark its own
+# session cookie Secure; do that here.
+(app) {
+	reverse_proxy derbynet-web:80 {
+		header_down Set-Cookie "(?i)^(PHPSESSID=.*)$" "$1; Secure"
+	}
+}
+
 {$CADDY_HOST:soapboxderbynet.com} {
 	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		# Pages embed one another (kiosk previews), but nobody else may.
+		Content-Security-Policy "frame-ancestors 'self'"
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+	}
 
 	# Strip internal-only headers from any inbound external request. These
 	# headers are how the race-server overrides the per-session tenant
@@ -44,7 +63,7 @@
 	# URLs (and external bookmarks) use /derbynet/ as the path. handle_path
 	# matches the prefix AND strips it before forwarding.
 	handle_path /derbynet/* {
-		reverse_proxy derbynet-web:80
+		import app
 	}
 
 	# Bare-host requests land on the public splash page (welcome.php), which
@@ -54,7 +73,7 @@
 
 	# Default route: anything else goes to nginx as-is.
 	handle {
-		reverse_proxy derbynet-web:80
+		import app
 	}
 
 	log {
@@ -71,6 +90,14 @@
 # which is the safe default before the operator mints a token.
 {$LIVE_STATS_HOST:live.soapboxderbynet.com} {
 	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+		-X-Powered-By
+	}
 
 	# Token-gated path. Caddy strips the /<TOKEN>/ prefix, so the file_server
 	# root resolves /schedule.html → /srv/public-stats/current/schedule.html.
@@ -91,20 +118,27 @@
 		@html path *.html
 		header @html Cache-Control "no-cache"
 
-		# Audience feedback POST → the standalone PHP writer in derbynet-web.
-		# The token prefix is already stripped here, so the page's relative
-		# fetch("feedback-submit") lands on this path. Keeping it under the
-		# token gate (and on the live host) means it's same-origin with the
-		# static feedback.html page — no CORS — and never exposes the main
-		# control-surface host to spectators. `handle` is terminal, so only
-		# this exact path is proxied; everything else still hits file_server.
-		@fb_submit path /feedback-submit
-		handle @fb_submit {
+		# Whether voting is open, and for what: always revalidate.
+		@ballot path /ballot.json
+		header @ballot Cache-Control "no-cache"
+
+		# Audience votes and feedback go to the derbynet-audience container,
+		# which can't reach the race app. The token prefix is already stripped
+		# here, so the pages' relative fetch("vote-submit") lands on this path:
+		# same-origin (no CORS) and behind the token gate. Only these exact
+		# paths are passed on; everything else still hits file_server.
+		@audience path /feedback-submit /vote-submit
+		handle @audience {
 			request_body {
 				max_size 8KB
 			}
-			rewrite * /feedback-submit.php
-			reverse_proxy derbynet-web:80
+			rewrite * {path}.php
+			reverse_proxy derbynet-audience:9000 {
+				transport fastcgi {
+					root /srv/audience
+					split .php
+				}
+			}
 		}
 
 		# /me/<pinny>.html lookups: if the specific file isn't there (unknown

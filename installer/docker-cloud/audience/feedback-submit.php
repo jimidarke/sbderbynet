@@ -5,7 +5,7 @@
 // include the DerbyNet session/DB/authorization stack — it never touches the
 // race database, so a flood or failure here cannot affect racing. The public
 // feedback page (stats-gen template-feedback.html) POSTs here via Caddy, which
-// reverse-proxies live.<host>/<TOKEN>/feedback-submit → /feedback-submit.php.
+// passes live.<host>/<TOKEN>/feedback-submit to the derbynet-audience container.
 //
 // Every submission is appended (no dedup) to a JSONL file so the organizers can
 // do a manual post-mortem and, e.g., spot one device/IP spamming. The soft
@@ -53,9 +53,7 @@ if ($device_id === '' || $text === '') {
   exit;
 }
 
-// --- Resolve a writable data dir. derbynet-web mounts derbynet_data RW at
-// /var/lib/derbynet and sets DERBYNET_DATA_DIR; fall back to that path.
-$data_dir = $_SERVER['DERBYNET_DATA_DIR'] ?? getenv('DERBYNET_DATA_DIR') ?: '/var/lib/derbynet';
+$data_dir = getenv('AUDIENCE_DATA_DIR') ?: '/data';
 $fb_dir   = rtrim($data_dir, '/') . '/feedback';
 $fb_file  = $fb_dir . '/feedback.jsonl';
 
@@ -73,14 +71,8 @@ if (is_file($fb_file) && filesize($fb_file) >= $MAX_BYTES) {
   exit;
 }
 
-// Client IP: behind Caddy, REMOTE_ADDR is the proxy, so prefer the left-most
-// X-Forwarded-For hop (the real spectator). For a forensic-only field that's
-// fine even though XFF is client-influenceable.
+// Caddy speaks FastCGI to us, so this is the spectator's address, not a proxy's.
 $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-  $parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-  $ip = trim($parts[0]);
-}
 $ua = substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 400);
 
 $record = [

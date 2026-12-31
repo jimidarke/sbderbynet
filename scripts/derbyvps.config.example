@@ -22,6 +22,6 @@
 # COMPOSE_DIR_REL="installer/docker-cloud"
 # COMPOSE_FILES="-f docker-compose.yml -f docker-compose.production.yml"
 # HEALTH_URL="http://localhost/health"
-# EXPECTED_SERVICES_MIN=4           # caddy + mqtt + derbynet-web + race-server
+# EXPECTED_SERVICES_MIN=6           # caddy + mqtt + web + race-server + stats-gen + audience
 # DERBYNET_CLOUD_MODE="public"      # 'public' enables name privacy + suppresses
                                     # device-offline alerts on the cloud twin
