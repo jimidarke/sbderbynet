@@ -13,8 +13,8 @@ CLOUD_USER=claude
 # read-only and reads derbynet.sqlite3 every 30 s.
 CLOUD_DB_PATH=/opt/derbynet/production/data/derbynet.sqlite3
 
-# Fleet ed25519 private key, baked into the image at build time from the
-# CLOUD_SYNC_PRIVATE_KEY GitHub Action secret. Same key on every Pi.
+# SSH private key. Not in the image: put it on the card as cloud-sync-key after
+# flashing. See docs/PUBLIC_STATS.md.
 SYNC_KEY=/etc/derbynet/cloud-sync-key
 
 # Pinned known_hosts (no TOFU). Committed to the repo; safe to publish.

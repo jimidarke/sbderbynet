@@ -25,33 +25,14 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     wpasupplicant iw wireless-tools rfkill
 
 # ---------------------------------------------------------------------------
-# 2. WiFi: render wpa_supplicant.conf from CI secrets. Same race-day LAN as
-#    the finishtimer Pis. Ethernet stays primary via systemd-networkd
-#    RouteMetric; wlan0 only takes over if eth0 is down.
+# 2. WiFi. No credentials in the image: derby-apply-secrets.sh writes
+#    wpa_supplicant-wlan0.conf on the Pi, from derby-secrets.txt on the card.
+#    Ethernet stays primary; wlan0 only takes over if eth0 is down.
 # ---------------------------------------------------------------------------
-if [[ -z ${WIFI_SSID:-} || -z ${WIFI_PASSWORD:-} ]]; then
-    echo "[derbydisplay] FATAL: WIFI_SSID and WIFI_PASSWORD must be set"
-    exit 1
-fi
-PSK=$(wpa_passphrase "$WIFI_SSID" "$WIFI_PASSWORD" \
-      | awk -F= '/^[[:space:]]*psk=/ && !/#/ {print $2; exit}')
-if [[ -z $PSK ]]; then
-    echo "[derbydisplay] FATAL: wpa_passphrase failed"
-    exit 1
-fi
-TEMPLATE=/etc/wpa_supplicant/wpa_supplicant.conf.template
-# Path MUST include the interface suffix to match `wpa_supplicant@wlan0.service`
-# (see finishtimer/customize.sh for the full explanation — same bug, same fix).
-TARGET=/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
-sed -e "s|{{SSID}}|$WIFI_SSID|g" -e "s|{{PSK}}|$PSK|g" "$TEMPLATE" > "$TARGET"
-chmod 0600 "$TARGET"
-rm -f "$TEMPLATE"
-
 systemctl enable wpa_supplicant@wlan0.service
 # Pi OS Lite ships wpa_supplicant.service (DBUS) auto-enabled — disable it so
 # only the @wlan0 template-instance runs (same fix as finishtimer/customize.sh).
 systemctl disable wpa_supplicant.service 2>/dev/null || true
-# country=CA is in the template; no extra echo needed. raspi-config no-op in chroot.
 
 # ---------------------------------------------------------------------------
 # 2b. WiFi regulatory domain + rfkill — REQUIRED or wlan0 stays soft-blocked.

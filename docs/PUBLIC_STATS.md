@@ -77,8 +77,8 @@ In [ad-hoc mode](ADHOC.md) the same pages show recent races and a leaderboard.
 The Pi's image has cloud sync turned off until you do this for a new server:
 
 1. Make a key pair: `ssh-keygen -t ed25519 -f cloud-sync-key -N "" -C derbypi-fleet-sync`
-2. Put the private key in the GitHub secret `CLOUD_SYNC_PRIVATE_KEY`, for image builds.
-   On a running Pi it goes in `/etc/derbynet/cloud-sync-key`.
+2. Copy the private key, named `cloud-sync-key`, to the boot drive of the Pi's card, then
+   restart the Pi. It moves the key into place. Never put it in the repository or an image.
 3. On the server, add the public key to the sync user's `~/.ssh/authorized_keys`. The
    prefix limits it to pushing the database:
    ```
@@ -97,7 +97,7 @@ To replace a leaked key, repeat steps 1–3 and remove the old line on the serve
 | Problem | Check |
 |---|---|
 | "Awaiting race start" during a race | Last sync time in `derbyvps.sh audit`; then the Pi's `journalctl -u derbynet-cloud-sync` |
-| "SSH key not readable" on the Pi | The image was built without `CLOUD_SYNC_PRIVATE_KEY` |
+| "SSH key not readable" on the Pi | No key installed: do step 2 above |
 | "scp DB failed" on the Pi | No signal, or the key isn't in `authorized_keys` |
 | Pages are old but the sync works | `derbyvps.sh logs derbynet-stats-gen` |
 | 404 on a good link | `derbyvps.sh logs caddy` |

@@ -32,18 +32,21 @@
 7. Click **Next**. **When asked "Apply OS customisation settings?" click NO** (the image is already customized).
 8. **Yes, erase the SD card** → Write. Wait ~5 minutes.
 
-## 3 — Set the device ID (Notepad, ~30 seconds)
+## 3 — Set the passwords and device ID (~1 minute)
 
 After Pi Imager finishes verifying:
 
 1. In Windows Explorer, open the drive labeled **bootfs**.
-2. Right-click **`derbyid.txt`** → **Open with → Notepad**.
-3. Replace `CHANGE-ME` with the correct ID:
+2. Copy **`derby-secrets.txt`** from `USB:\secrets\` onto it, and choose **Replace**. Without it, finish timers and displays can't join the Wi-Fi.
+   - No copy on the stick? Open the one on **bootfs** in Notepad and type the Wi-Fi name and password after the `=` signs.
+   - **DerbyPi only:** copy `cloud-sync-key` from the same folder too, if it's there.
+3. Right-click **`derbyid.txt`** → **Open with → Notepad**.
+4. Replace `CHANGE-ME` with the correct ID:
    - **DerbyPi:** type `derbypi` (or just leave `CHANGE-ME` — the image is fine without an edit for the central server).
    - **Finishtimer:** the DIP switches set the lane automatically, so this is just the hardware ID — type `FT001` for lane 1, `FT002` for lane 2, etc. (Or leave `CHANGE-ME` and the firstboot script will auto-fill `FT00<lane>` from the DIP switches.)
    - **Derbydisplay:** type `DD01`, `DD02`, … based on which TV it's going to.
-4. Save (Ctrl+S). Close Notepad.
-5. (DerbyPi only, optional) If recovering from a saved race day: copy the most recent `.sqlite3.gz` from `USB:\backups\` into a new folder `bootfs:\restore\`. Also copy the matching `.sha256` file.
+5. Save (Ctrl+S). Close Notepad.
+6. (DerbyPi only, optional) If recovering from a saved race day: copy the most recent `.sqlite3.gz` from `USB:\backups\` into a new folder `bootfs:\restore\`. Also copy the matching `.sha256` file.
 
 ## 4 — Eject + boot
 
@@ -67,7 +70,7 @@ If you don't see those signs after 5 minutes total, **see `TROUBLESHOOTING.pdf`*
 
 1. In `USB:\tools\7zPortable\` run `7zG.exe`. Open the `.img.xz` file. Click "Extract" → save the `.img` next to it.
 2. Open `tools\rufus-portable.exe`. Pick the SD card, pick the extracted `.img`, click **Start**. If Windows says "format drive?" after — click **Cancel**.
-3. Continue with step 3 above (edit `derbyid.txt`).
+3. Continue with step 3 above (passwords and `derbyid.txt`).
 
 ---
 

@@ -205,29 +205,13 @@ done
 echo 'derbynet ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/010_derbynet-nopasswd
 chmod 0440 /etc/sudoers.d/010_derbynet-nopasswd
 
-# Break-glass console password. SSH stays key-only (PasswordAuthentication no),
-# so this password ONLY works at the physical console/serial — the fallback for
-# when WiFi (and therefore the fleet SSH key) is unavailable. Sourced from the
-# CONSOLE_PASSWORD CI secret; only the /etc/shadow hash lands on the card, never
-# plaintext in git. Added 2026-05-29 after a finishtimer was completely
-# unreachable: WiFi was down (no key login) and no console password existed.
-if [[ -z "${CONSOLE_PASSWORD:-}" ]]; then
-    echo "[derby-common] FATAL: CONSOLE_PASSWORD must be set (break-glass console login)"
-    exit 1
-fi
-# Pre-hash and write directly with `chpasswd -e`. Plain `chpasswd` hashes via
-# PAM (pam_chauthtok -> yescrypt), which fails under QEMU armhf emulation with
-# "Authentication token manipulation error" (the finishtimer build runs armhf;
-# arm64 roles were unaffected). openssl SHA-512-crypt + `-e` bypasses PAM.
-# Feed the password via -stdin (NOT as an argv) so a value starting with '-'
-# (or any special char) can't be mis-parsed as an option.
-DERBY_PW_HASH=$(printf '%s' "$CONSOLE_PASSWORD" | openssl passwd -6 -stdin)
-if [[ "$DERBY_PW_HASH" != \$6\$* ]]; then
-    echo "[derby-common] FATAL: could not hash CONSOLE_PASSWORD (openssl passwd -6)"
-    exit 1
-fi
-echo "derbynet:${DERBY_PW_HASH}" | chpasswd -e
-echo "[derby-common] set break-glass console password for derbynet"
+# Published images carry no passwords: "*" means no password works. The console
+# password (for a keyboard plugged into the Pi, when Wi-Fi is down) comes from
+# derby-secrets.txt on the card, like the Wi-Fi settings. SSH stays key-only.
+usermod -p '*' derbynet
+chmod 0755 /usr/local/sbin/derby-apply-secrets.sh
+chmod 0644 /etc/systemd/system/derby-apply-secrets.service
+systemctl enable derby-apply-secrets.service
 
 # ---------------------------------------------------------------------------
 # 10b. Disable the Pi OS first-boot user wizard (userconfig.service)

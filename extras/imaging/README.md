@@ -5,12 +5,32 @@ This directory builds the three pre-customized Raspberry Pi OS images that ship 
 | Image | Hardware | Network | What's baked in |
 |-------|----------|---------|-----------------|
 | `sbderbynet-derbypi-<sha>.img.xz` | Pi 3 B+ (arm64) | eth0 static `192.168.100.10` (WiFi disabled) | nginx + PHP + SQLite, mosquitto, rsyncd, rsyslog UDP 514, derbyrace, full `website/` + `extras/soapbox/infra/`, DS3231 RTC overlay, 15-min DB backup timer |
-| `sbderbynet-finishtimer-<sha>.img.xz` | **Pi Zero W V1.1** (armhf) | wlan0 DHCP | python3-rpi.gpio, paho-mqtt, snapshot of finishtimer code, wpa_supplicant (creds from CI secrets), rsyslog UDP forward to .10, DIP-switch identity reader, `finishtimer.service`. Built on `raspios_lite_armhf` (Trixie, Debian 13) — BCM2835/ARMv6 cannot run a 64-bit kernel. |
-| `sbderbynet-derbydisplay-<sha>.img.xz` | Pi 3 B+ (arm64) | eth0 DHCP (primary) + wlan0 DHCP (fallback, RouteMetric=2000) | Chromium kiosk with **respawn wrapper**, xinit + openbox + unclutter, wpa_supplicant (same creds as finishtimer), rsyslog UDP forward to .10, derby-pull from central, derbydisplay.service for MQTT telemetry |
+| `sbderbynet-finishtimer-<sha>.img.xz` | **Pi Zero W V1.1** (armhf) | wlan0 DHCP | python3-rpi.gpio, paho-mqtt, snapshot of finishtimer code, wpa_supplicant (credentials added after flashing), rsyslog UDP forward to .10, DIP-switch identity reader, `finishtimer.service`. Built on `raspios_lite_armhf` (Trixie, Debian 13) — BCM2835/ARMv6 cannot run a 64-bit kernel. |
+| `sbderbynet-derbydisplay-<sha>.img.xz` | Pi 3 B+ (arm64) | eth0 DHCP (primary) + wlan0 DHCP (fallback, RouteMetric=2000) | Chromium kiosk with **respawn wrapper**, xinit + openbox + unclutter, wpa_supplicant (credentials added after flashing), rsyslog UDP forward to .10, derby-pull from central, derbydisplay.service for MQTT telemetry |
 
 Every image inherits the universal hardening layer in `_common/` (hardware watchdog, journald volatile, log2ram 64M from Trixie apt, masked `apt-daily*` timers, `noatime,commit=600` on root, pinned Python venv, America/Edmonton TZ, fleet SSH key baked for derbynet+root, sshd locked to key-only auth, SSH host keys regenerated per-card on first boot).
 
 Source-of-truth design doc: [`docs/SD_CARD_RECOVERY.md`](../../docs/SD_CARD_RECOVERY.md).
+
+## Secrets
+
+Images are public, so they contain no passwords or keys, and the build uses no GitHub
+secrets. After flashing, add these to the card's `bootfs` drive:
+
+| File | For | Contents |
+|---|---|---|
+| `derby-secrets.txt` | All | `WIFI_SSID`, `WIFI_PASSWORD` (finish timers, displays), `CONSOLE_PASSWORD` |
+| `cloud-sync-key` | derbypi | SSH private key for [cloud sync](../../docs/PUBLIC_STATS.md#connecting-the-pi) |
+
+`derby-apply-secrets.service` applies them at every boot, before Wi-Fi starts. It then
+blanks the values and removes the key file. Values it can't use stay there, and
+`journalctl -u derby-apply-secrets` says why. To change a password later, fill the file
+in again and restart; there's no need to flash the card again.
+
+Keep filled-in copies on the race-day USB stick (in `secrets\`) and in `SECURE/`,
+never in the repository. Treat a used card as secret too: it holds the Wi-Fi key.
+
+`_common/check-no-secrets.sh` stops a build that contains credentials.
 
 ## How a build works
 
@@ -20,7 +40,7 @@ The CI workflow uses [**dtcooper/rpi-image-modifier**](https://github.com/dtcoop
 2. For each `(role, arch)` in the matrix (3 builds, parallel):
    - The action mounts the base image and mounts the repo at `/mounted-github-repo/`.
    - Our `run:` script `rsync`s `_common/rootfs/` + `<role>/rootfs/` into the image, then invokes `_common/customize.sh <role>` followed by `<role>/customize.sh`.
-   - Those scripts do all `apt install`s, render `wpa_supplicant.conf` from secrets (finishtimer + derbydisplay), bake repo content (`website/` + `extras/soapbox/infra/`) into the derbypi image, seed the SQLite skeleton with WAL+NORMAL pragmas.
+   - Those scripts do all `apt install`s, bake repo content (`website/` + `extras/soapbox/infra/`) into the derbypi image, seed the SQLite skeleton with WAL+NORMAL pragmas.
 3. The action auto-shrinks the root partition, xz-compresses, and emits `sbderbynet-<role>-<sha>.img.xz` plus a SHA256. One file per role — single arch each.
 4. On `release` event the artifacts attach to the GitHub Release; on tag push (minor/major bumps only — `vX.Y.0`) they're 30-day-retained CI artifacts.
 
@@ -41,15 +61,8 @@ You need a Linux host with Docker (the action uses a container internally). Easi
 ```bash
 brew install act          # or: curl https://raw.githubusercontent.com/nektos/act/master/install.sh | sudo bash
 act push -j build -W .github/workflows/build-images.yml \
-    --matrix role:derbypi \
-    -s WIFI_SSID=DerbyNet -s WIFI_PASSWORD=xxx -s CONSOLE_PASSWORD=changeme
+    --matrix role:derbypi
 ```
-
-Secrets the build requires: `WIFI_SSID`, `WIFI_PASSWORD` (finishtimer/derbydisplay
-WiFi), and `CONSOLE_PASSWORD` (break-glass console login on the `derbynet`
-account, **all roles** — the build fails fast if it's unset). SSH stays
-key-only; the console password is the fallback for when WiFi/the fleet key is
-unavailable.
 
 For a from-scratch local build without Docker, you can adapt the action's approach with `qemu-user-static` + a loop-mounted image. But CI iteration is fast enough that local builds aren't usually necessary.
 
@@ -116,14 +129,14 @@ Run before tagging a release:
 2. `sbderbynet-finishtimer-<sha>.img.xz` → flash → boot → `wpa_cli status` (over serial) shows `wpa_state=COMPLETED`. `cat /boot/firmware/derbyid.txt` is `FT00<n>` matching DIP. `mosquitto_sub -h 192.168.100.10 -v -t 'derbynet/device/+/telemetry'` on the central Pi shows it within 60s.
 3. `sbderbynet-derbydisplay-<sha>.img.xz` → flash → boot → kiosk page within 60s. Pull power, plug back in — Chromium respawns. Confirm WiFi fallback: `ip route` shows eth0 at default metric and wlan0 metric 2000; pull eth0, the kiosk should remain reachable via wlan0 inside ~30s.
 4. SSH hardening (all 3 roles): `ssh derbynet@<pi>` and `ssh root@<pi>` both succeed with the fleet key; `sshpass -p anything ssh root@<pi>` fails (password auth disabled); `sudo sshd -T | grep -E 'passwordauthentication|permitrootlogin'` reports `no` and `prohibit-password`. Also `getent passwd derbynet` should show `/bin/bash`, not `/usr/sbin/nologin` — confirms the placeholder-shell fix is in place.
-4b. **Break-glass console login + no rename wizard (all 3 roles):** the uid-1000 user is still `derbynet` — `getent passwd 1000` shows `derbynet`, NOT `newname`/an operator name — confirming `userconfig.service` is masked (`systemctl is-enabled userconfig.service` → `masked`) and the wizard never clobbered it. At the **physical console/serial**, `derbynet` + the `CONSOLE_PASSWORD` value logs in (and `sudo -n true` works). Catches the 2026-05-29 lockout (wizard renamed `derbynet`→`newname` + no console password existed).
+4b. **Break-glass console login + no rename wizard (all 3 roles):** the uid-1000 user is still `derbynet` — `getent passwd 1000` shows `derbynet`, NOT `newname`/an operator name — confirming `userconfig.service` is masked (`systemctl is-enabled userconfig.service` → `masked`) and the wizard never clobbered it. At the **physical console/serial**, `derbynet` + the `CONSOLE_PASSWORD` you put on the card logs in (and `sudo -n true` works). Catches the 2026-05-29 lockout (wizard renamed `derbynet`→`newname` + no console password existed).
 4c. **WiFi regulatory domain (finishtimer/derbydisplay):** `iw reg get` reports `country CA` and `rfkill list wifi` shows **not** soft/hard-blocked; `grep cfg80211.ieee80211_regdom /boot/firmware/cmdline.txt` is present. Catches the 2026-05-29 failure where a valid PSK still never associated because the radio stayed rfkill-blocked (regdomain unset).
 4d. **DNS + clock (all roles, on an internet-connected LAN):** `readlink -f /etc/resolv.conf` is a real file (NOT a `…/stub-resolv.conf` symlink) and `getent hosts pool.ntp.org` resolves; `timedatectl` reports `System clock synchronized: yes` and `timedatectl timesync-status` shows a non-zero `Packet count`. Catches the 2026-06-17 fleet bug: systemd-resolved isn't installed, so the orphaned stub symlink killed all DNS → timesyncd never synced (clock stuck at build date) on finishtimer + derbydisplay (derbypi had a role-local fix; now consolidated to `_common`). On an air-gapped LAN, sync staying `no` is expected and fine.
 4a. firstboot ran (all 3 roles): `systemctl is-enabled derby-firstboot.service` reports `disabled` (the service self-disables after success). On finishtimer, `cat /boot/firmware/derbyid.txt` should be `FT00<lane>` matching the DIP switches even when the operator left it as `CHANGE-ME` — confirms the `ConditionFirstBoot` regression is gone.
 5. Host-key uniqueness: flash two cards of the same role; `ssh-keyscan` against each returns different host keys (`regenerate_ssh_host_keys.service` ran on first boot and self-disabled).
 6. Log forwarding (satellites → derbypi): on the central Pi, `sudo tail -F /var/log/derbynet.log`; on a satellite, `logger -t derby-smoke "$(date -Iseconds)"` — the line should appear on the central tail within seconds.
 7. DB restore: drop a known-good `derbynet-snapshot-test-2026.sqlite3.gz` + `.sha256` into `bootfs:\restore\` before booting the derbypi card. After boot, `ls /var/lib/derbynet/2026/test/`. Now corrupt the gz, flash again — firstboot should refuse and leave the DB empty (check `/var/log/derby-firstboot.log`).
-8. WiFi rotation: change `WIFI_PASSWORD` secret in GitHub, re-run the workflow, flash a fresh finishtimer (or derbydisplay). New card associates; old cards do not (until re-flashed).
+8. Secrets: fill in `derby-secrets.txt`, boot, then check the values are blank and the Pi has joined Wi-Fi. Fill in a new Wi-Fi password and restart: the same card switches to it.
 9. Satellite WiFi actually associates: on a flashed finishtimer/derbydisplay, `iw dev wlan0 link` shows `Connected to <bssid>` and `wpa_cli status` reports `wpa_state=COMPLETED`. From derbypi, `ping <satellite-dhcp-ip>` succeeds within 60s of power-on. Catches the `wpa_supplicant.conf` vs `wpa_supplicant-wlan0.conf` path mismatch (silent failure: device powers on, never joins WiFi).
 10. Finishtimer service actually runs: on a flashed finishtimer, `systemctl status finishtimer` shows `active (running)` (not `auto-restart`), `journalctl -u finishtimer` shows no `ModuleNotFoundError` or `[Errno 2] No such file or directory`. From derbypi, `mosquitto_sub -h 192.168.100.10 -v -t 'derbynet/device/FT00+/telemetry'` shows `battery_raw` is a non-`None` integer — proves I2C is up and the MCP3421 ADC is being read.
 
@@ -157,8 +170,8 @@ A v0.10.0 finishtimer card was completely unreachable. Three more build-invisibl
 
 10. **The Pi OS first-boot wizard renamed our appliance user.** Pi OS Lite Trixie ships `userconfig.service` enabled; on first boot it renames the uid-1000 user to an operator-entered name and calls `/bin/cancel-rename` (which is what enables `getty@tty1`). We created `derbynet` in the chroot but never masked the wizard — so on first boot it silently renamed `derbynet`→`newname` and left it locked. That killed **console login** (locked password) **and** `ssh derbynet@` (no such user; the fleet key lives under `/home/derbynet`, which moved). Fix in `_common/customize.sh`: `systemctl mask userconfig.service` + `systemctl enable getty@tty1.service` (we must re-enable the getty userconfig would have). Lesson: a pre-baked uid-1000 user does **not** suppress the Trixie wizard — you must mask it explicitly, and re-enable the getty it owned.
 
-11. **No break-glass console login existed.** `derbynet` had no password and sshd is key-only, so the *only* access path was the fleet SSH key over WiFi. When WiFi was down (bug 12) there was no way in at all — console or remote. Fix: bake a console password on `derbynet` from the `CONSOLE_PASSWORD` secret (`_common/customize.sh`); SSH stays key-only so it's console-only. Lesson: a key-only appliance needs a physical-console fallback for the day the network won't come up.
+11. **No break-glass console login existed.** `derbynet` had no password and sshd is key-only, so the *only* access path was the fleet SSH key over WiFi. When WiFi was down (bug 12) there was no way in at all — console or remote. Fix: a console password on `derbynet` (now set from `derby-secrets.txt`); SSH stays key-only so it's console-only. Lesson: a key-only appliance needs a physical-console fallback for the day the network won't come up.
 
 12. **WiFi radio stayed rfkill-blocked — `country=` in wpa_supplicant.conf is not enough.** The conf had `country=CA` and a valid PSK, but on Pi OS the wlan0 radio is soft-blocked by rfkill until the kernel **cfg80211 regdomain** is set. The known-good legacy card set it via `cfg80211.ieee80211_regdom=CA` on the kernel cmdline; the image dropped that step (a comment even claimed it was unnecessary), so wlan0 never associated. Fix in `finishtimer/customize.sh`: append `cfg80211.ieee80211_regdom=CA` to `cmdline.txt` + write `/etc/default/crda`. Lesson: setting the WiFi country requires the **regdomain**, not just a line in wpa_supplicant.conf — verify with `iw reg get` and `rfkill list wifi`, not by reading the config file.
 
-Also hardened in the same pass: WiFi conf is now generated directly from `wpa_passphrase` (no `sed`-template substitution that an `&`/`\` in the SSID could corrupt, and which had been rewriting comment lines), with a build-time validation gate asserting a real `ssid=`/64-hex `psk=` landed; and a `systemd-networkd-wait-online` timeout drop-in so a slow/missing link can't stall boot for the full ~120 s.
+Also added in the same pass: a `systemd-networkd-wait-online` timeout drop-in so a slow/missing link can't stall boot for the full ~120 s.

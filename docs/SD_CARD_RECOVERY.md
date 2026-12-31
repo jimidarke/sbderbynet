@@ -8,7 +8,7 @@ This doc is the **index** for the image-based deployment story. The pieces live 
 |---------------|----------------|
 | **Race-day operator recovery instructions** | [`extras/imaging/INSTRUCTIONS.md`](../extras/imaging/INSTRUCTIONS.md) — 1-page sheet, source for the USB-stick PDF |
 | **Developer build pipeline + smoke-test checklist** | [`extras/imaging/README.md`](../extras/imaging/README.md) — `dtcooper/rpi-image-modifier` workflow, local builds via `act`, base-image pinning, USB-stick refresh |
-| **CI workflow** | [`.github/workflows/build-images.yml`](../.github/workflows/build-images.yml) — produces 3 `.img.xz` per push, publishes to GitHub Releases on tag |
+| **CI workflow** | [`.github/workflows/build-images.yml`](../.github/workflows/build-images.yml) — builds the 3 images on a `vX.Y.0` tag, and publishes them for a GitHub release |
 | **Audit that motivated this work** | [`docs/archive/RACE_SYSTEM_AUDIT_2026-05.md`](archive/RACE_SYSTEM_AUDIT_2026-05.md) — drift findings, hardening recommendations |
 
 ## Hardware footprint
@@ -20,7 +20,7 @@ This doc is the **index** for the image-based deployment story. The pieces live 
 | derbydisplay (kiosk) | Pi 3 B+ (arm64) | Ethernet (primary) + WiFi fallback | DHCP | `sbderbynet-derbydisplay-<sha>.img.xz` |
 | starttimer | ESP32 | WiFi | — | not SD-card-based (OTA from web app) |
 
-WiFi credentials (`WIFI_SSID` / `WIFI_PASSWORD` repo secrets) are baked into the finishtimer and derbydisplay images at build time. PSK is hashed via `wpa_passphrase` so the plaintext password never lands on the SD card. On derbydisplay, wlan0 has `RouteMetric=2000` so it stays dormant when eth0 is up — the WiFi is purely a recovery path if the cable fails.
+**The images are public and contain no passwords.** Wi-Fi, the console password and the cloud sync key go on the card after flashing: see [Secrets](../extras/imaging/README.md#secrets). On derbydisplay, wlan0 has `RouteMetric=2000` so it stays dormant when eth0 is up — the WiFi is purely a recovery path if the cable fails.
 
 The finishtimer image is armhf-only because the BCM2835 (Pi Zero W V1.1) cannot run a 64-bit kernel. The fleet is standardized on V1.1 boards; the Pi Zero 2 W arm64 variant was retired 2026-05.
 
@@ -59,18 +59,19 @@ Before suspecting the image or WiFi, **check the power path — including HDMI.*
 A repeating green-ACT flash pattern (e.g. 3 flashes) is a **firmware-stage** failure (before the Linux kernel runs), so it is *not* an armv6-vs-arm64 kernel mismatch. On the Zero W it usually means a **bad/incompatible SD card or a bad write** — `dd` reports success without verifying what landed. Confirmed 2026-05-29: a 3-blink card failed while a different card flashed with the *same* image booted fine. Re-flash to a known-good card (and read back / hash-verify the write) before chasing image bugs.
 
 ### Break-glass console login
-When WiFi (and therefore the fleet SSH key) is unavailable, log in at the **physical console/serial** with the appliance account and the `CONSOLE_PASSWORD` secret value:
+When WiFi (and therefore the fleet SSH key) is unavailable, log in at the **physical console/serial** with the console password you put in `derby-secrets.txt`:
 
 ```
 login: derbynet
-password: <CONSOLE_PASSWORD>   # GitHub Actions repo secret; ask the maintainer
+password: <CONSOLE_PASSWORD>
 ```
 
-`derbynet` has passwordless `sudo`. SSH stays key-only (`PasswordAuthentication no`), so this password only works at the console — it is the deliberate fallback for the day the network won't come up. (Images from before 2026-05-29 have **no** console password and were unreachable in this situation; see imaging README "Second wave" lessons.)
+`derbynet` has passwordless `sudo`. SSH stays key-only (`PasswordAuthentication no`), so this password only works at the console — it is the deliberate fallback for the day the network won't come up. If it was never set, put the card in a computer, fill in `CONSOLE_PASSWORD` in `derby-secrets.txt`, and restart the Pi with it.
 
 ### Booted to the console but no WiFi / unreachable on the LAN
 If the Pi reaches a login prompt but never appears on the broker:
 
+- **Wi-Fi never set.** Look at `derby-secrets.txt` on the card: applied values are blanked, rejected ones are still there. `journalctl -u derby-apply-secrets` says why.
 - **Regulatory domain (most common, fixed in image ≥ 2026-05-29).** On Pi OS the wlan0 radio is rfkill-blocked until the kernel cfg80211 regdomain is set; `country=CA` in `wpa_supplicant.conf` alone is **not** enough. Check `iw reg get` (want `country CA`) and `rfkill list wifi` (must not be blocked). Quick manual unblock: `sudo rfkill unblock wifi && sudo iw reg set CA`. Permanent fix is `cfg80211.ieee80211_regdom=CA` on the kernel cmdline (now baked into the finishtimer image).
 - Then check association: `wpa_cli -i wlan0 status` → `wpa_state=COMPLETED`, and `systemctl status wpa_supplicant@wlan0 systemd-networkd`.
 

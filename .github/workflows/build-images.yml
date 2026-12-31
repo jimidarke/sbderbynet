@@ -1,4 +1,7 @@
 name: build-sd-images
+# Images are public, so never use repo secrets here (testing/test-image-secrets.sh
+# checks). Secrets go on the card after flashing: see extras/imaging/README.md.
+#
 # When does the matrix run?
 #   - Push of a version tag  → only if it's a minor/major bump (vX.Y.0).
 #     A 24-minute build for every routine commit was too noisy; we tag deliberately
@@ -68,48 +71,6 @@ jobs:
           echo "✓ SHA256 verified: $SHA"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
-      - name: Sanity-check WiFi secrets
-        if: matrix.role == 'finishtimer' || matrix.role == 'derbydisplay'
-        env:
-          WIFI_SSID: ${{ secrets.WIFI_SSID }}
-          WIFI_PASSWORD: ${{ secrets.WIFI_PASSWORD }}
-        run: |
-          if [[ -z "$WIFI_SSID" || -z "$WIFI_PASSWORD" ]]; then
-            echo "::error::WIFI_SSID and WIFI_PASSWORD repo secrets must be set for the ${{ matrix.role }}-${{ matrix.arch }} build."
-            exit 1
-          fi
-
-      - name: Sanity-check console password secret
-        # _common/customize.sh sets the break-glass console password for the
-        # derbynet account on EVERY role, so CONSOLE_PASSWORD is required for all.
-        env:
-          CONSOLE_PASSWORD: ${{ secrets.CONSOLE_PASSWORD }}
-        run: |
-          if [[ -z "$CONSOLE_PASSWORD" ]]; then
-            echo "::error::CONSOLE_PASSWORD repo secret must be set (break-glass console login baked into every image)."
-            exit 1
-          fi
-
-      - name: Inject cloud-sync fleet key into derbypi rootfs
-        if: matrix.role == 'derbypi'
-        env:
-          CLOUD_SYNC_PRIVATE_KEY: ${{ secrets.CLOUD_SYNC_PRIVATE_KEY }}
-        run: |
-          set -eu
-          KEY_PATH=extras/imaging/derbypi/rootfs/etc/derbynet/cloud-sync-key
-          mkdir -p "$(dirname "$KEY_PATH")"
-          if [ -n "${CLOUD_SYNC_PRIVATE_KEY:-}" ]; then
-            printf '%s\n' "$CLOUD_SYNC_PRIVATE_KEY" > "$KEY_PATH"
-            chmod 600 "$KEY_PATH"
-            echo "✓ cloud-sync fleet key written ($(wc -c <"$KEY_PATH") bytes)"
-          else
-            # Leave an empty file so the rootfs tree has a known shape;
-            # customize.sh detects this and warns that cloud-sync is disabled.
-            : > "$KEY_PATH"
-            chmod 600 "$KEY_PATH"
-            echo "::warning::CLOUD_SYNC_PRIVATE_KEY secret not set — Pi image will boot with cloud-sync disabled."
-          fi
-
       - name: Compute artifact basename
         id: name
         run: |
@@ -127,11 +88,11 @@ jobs:
           shrink: true
           compress-with-xz: true
           cache: true
-          env-vars: ROLE,GIT_SHA,WIFI_SSID,WIFI_PASSWORD,CONSOLE_PASSWORD
+          env-vars: ROLE,GIT_SHA
           run: |
             set -euxo pipefail
             BUILD_CTX=/mounted-github-repo
-            export BUILD_CTX GIT_SHA ROLE WIFI_SSID WIFI_PASSWORD CONSOLE_PASSWORD
+            export BUILD_CTX GIT_SHA ROLE
 
             # 1. Stage rootfs trees (_common + role) into the image filesystem.
             #    Use -rltD --no-owner --no-group (everything from -a EXCEPT
@@ -147,12 +108,12 @@ jobs:
 
             # 3. Apply role-specific customization
             bash "$BUILD_CTX/extras/imaging/$ROLE/customize.sh"
+
+            # 4. The image will be public: stop if it holds any credentials
+            bash "$BUILD_CTX/extras/imaging/_common/check-no-secrets.sh"
         env:
           ROLE: ${{ matrix.role }}
           GIT_SHA: ${{ github.sha }}
-          WIFI_SSID: ${{ secrets.WIFI_SSID }}
-          WIFI_PASSWORD: ${{ secrets.WIFI_PASSWORD }}
-          CONSOLE_PASSWORD: ${{ secrets.CONSOLE_PASSWORD }}
 
       - name: Rename + checksum final artifact
         run: |

@@ -2,14 +2,13 @@
 # extras/imaging/finishtimer/customize.sh
 #
 # Bakes the Pi Zero W V1.1 finishtimer image (armhf; BCM2835/ARMv6):
-#   - WiFi-only (no Ethernet), wpa_supplicant rendered from CI secrets
+#   - WiFi-only (no Ethernet), credentials from derby-secrets.txt on the card
 #   - Snapshot of /opt/derbynet/ for first-boot offline operation
 #   - derby-pull.service refreshes from central rsync on every boot
 #   - finishtimer.service runs the Python finish detector
 #   - DIP-switch reader writes derbyid.txt at first boot
 #
 # Required environment from CI:
-#   WIFI_SSID, WIFI_PASSWORD  — race-day LAN WiFi credentials
 #   BUILD_CTX                 — /build-context bind mount of the repo
 
 set -euo pipefail
@@ -48,46 +47,9 @@ fi
 echo 'i2c-dev' > /etc/modules-load.d/i2c.conf
 
 # ---------------------------------------------------------------------------
-# 2. WiFi: render wpa_supplicant.conf from CI secrets
+# 2. WiFi. No credentials in the image: derby-apply-secrets.sh writes
+#    wpa_supplicant-wlan0.conf on the Pi, from derby-secrets.txt on the card.
 # ---------------------------------------------------------------------------
-if [[ -z ${WIFI_SSID:-} || -z ${WIFI_PASSWORD:-} ]]; then
-    echo "[finishtimer] FATAL: WIFI_SSID and WIFI_PASSWORD must be set"
-    exit 1
-fi
-# Build the conf directly from wpa_passphrase — NOT by sed-substituting a
-# template. wpa_passphrase emits a complete `network={ ssid="..." #psk="<plain>"
-# psk=<hash> }` block; we keep the hashed psk and STRIP the plaintext `#psk=`
-# comment so the password never lands on disk. Generating it this way (vs sed)
-# also means a special char in the SSID (& \ |) can't corrupt the file — the old
-# sed approach even rewrote the comment lines (cosmetic, but symptomatic).
-#
-# CRITICAL: target MUST be wpa_supplicant-wlan0.conf (interface-suffixed) because
-# we enable the template unit `wpa_supplicant@wlan0.service`:
-#   ExecStart=/sbin/wpa_supplicant -c/etc/wpa_supplicant/wpa_supplicant-%I.conf -i%I
-# The unsuffixed path is the legacy non-template service's path; a mismatch is a
-# silent no-association (FT002, 2026-05-21).
-TARGET=/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
-{
-    echo "# Race-day WiFi, rendered at image-build time from CI secrets (PSK hashed)."
-    echo "country=CA"
-    echo "ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev"
-    echo "update_config=1"
-    echo ""
-    wpa_passphrase "$WIFI_SSID" "$WIFI_PASSWORD" | grep -v '^[[:space:]]*#psk='
-} > "$TARGET"
-chmod 0600 "$TARGET"
-rm -f /etc/wpa_supplicant/wpa_supplicant.conf.template
-
-# Validation gate: assert a real network actually landed — a non-empty quoted
-# SSID and a 64-hex PSK. Catches empty/placeholder/garbage creds at BUILD time
-# (e.g. secrets that never reached the chroot) instead of on the bench.
-if ! grep -qE '^[[:space:]]*ssid=".+"' "$TARGET" \
-   || ! grep -qE '^[[:space:]]*psk=[0-9a-fA-F]{64}[[:space:]]*$' "$TARGET"; then
-    echo "[finishtimer] FATAL: rendered $TARGET lacks a valid ssid/psk"
-    exit 1
-fi
-echo "[finishtimer] wpa_supplicant-wlan0.conf rendered + validated"
-
 systemctl enable wpa_supplicant@wlan0.service
 # Pi OS Lite ships with `wpa_supplicant.service` (the non-template DBUS one)
 # auto-enabled. It doesn't fight @wlan0 over the interface but it's wasted
