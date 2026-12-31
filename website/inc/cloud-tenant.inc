@@ -53,6 +53,42 @@ function tenant_count() {
   return count(list_tenants());
 }
 
+// Each sandbox has one password, which both opens it and logs in to any of its
+// roles.  Only a hash is stored, beside the sandbox's database.  A sandbox
+// without one stays locked until the operator runs
+// `scripts/derbyvps.sh tenant-password <slug>`.
+function tenant_password_path($slug) {
+  return tenant_dir($slug) . DIRECTORY_SEPARATOR . 'password.hash';
+}
+
+function tenant_has_password($slug) {
+  return tenant_exists($slug) && is_file(tenant_password_path($slug));
+}
+
+// 12 characters from 31, so about 59 bits.  Leaves out look-alikes (0/o, 1/l/i).
+function generate_tenant_password() {
+  $alphabet = '23456789abcdefghjkmnpqrstuvwxyz';
+  $s = '';
+  for ($i = 0; $i < 12; ++$i) {
+    $s .= ($i > 0 && $i % 4 == 0 ? '-' : '') . $alphabet[random_int(0, strlen($alphabet) - 1)];
+  }
+  return $s;
+}
+
+function set_tenant_password($slug, $password) {
+  $path = tenant_password_path($slug);
+  $ok = file_put_contents($path, password_hash($password, PASSWORD_DEFAULT)."\n", LOCK_EX) !== false;
+  @chmod($path, 0644);
+  return $ok;
+}
+
+function check_tenant_password($slug, $password) {
+  if (!is_string($password) || $password === '' || !tenant_has_password($slug)) {
+    return false;
+  }
+  return password_verify($password, trim(file_get_contents(tenant_password_path($slug))));
+}
+
 // Provision a fresh tenant: mkdir, mkdir media subdirs, create empty SQLite,
 // apply schema. Returns true on success, throws PDOException or RuntimeException
 // on failure. Caller is responsible for slug validation BEFORE calling.

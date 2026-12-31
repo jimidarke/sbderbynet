@@ -45,10 +45,6 @@ anon "$U/mcheckin.php" -o /dev/null
 r=$(anon_again "$U/action.php" -d action=racer.pass -d racer=0 -d value=0 | code)
 check $([ "$r" = notauthorized ] && echo 0 || echo 1) "mcheckin.php grants check-in permission"
 
-r=$(for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-      anon "$U/action.php" -d action=role.login -d name=Photo -d password=wrong$i | code; done | tail -1)
-check $([ "$r" = login-throttled ] && echo 0 || echo 1) "unlimited password guessing"
-
 echo "Running code, reading files"
 r=$(boss "$U/action.php" -d action=kiosk.assign -d address=sectest -d page=inc/roles.inc | code)
 check $([ "$r" = success ] && echo 1 || echo 0) "kiosk.assign accepts a non-kiosk page"
@@ -123,6 +119,12 @@ for page in debug_timer_status.php test-elimination-debug.php; do
 done
 curl -s -m 20 -D - -o /dev/null "$U/index.php" > "$W/o"
 check $(grep -i '^set-cookie:' "$W/o" | grep -qi httponly && echo 0 || echo 1) "session cookie readable by scripts"
+
+
+# Last, because it gets this client locked out for a few minutes.
+r=$(for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+      anon "$U/action.php" -d action=role.login -d name=Photo -d password=wrong$i | code; done | tail -1)
+check $([ "$r" = login-throttled ] && echo 0 || echo 1) "unlimited password guessing"
 
 echo
 echo "$GOOD safe, $BAD vulnerable"

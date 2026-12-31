@@ -14,6 +14,26 @@ require_once('inc/permissions.inc');
 $configdir = isset($_SERVER['DERBYNET_CONFIG_DIR']) ? $_SERVER['DERBYNET_CONFIG_DIR'] : 'local';
 @include_once($configdir.DIRECTORY_SEPARATOR.'config-roles.inc');
 
+if (!isset($roles) && !empty($_SERVER['DERBYNET_CLOUD_MODE'])) {
+  // A public server must never fall back to the unlimited anonymous user, below.
+  // These passwords are placeholders: in the cloud, action.role.login.inc checks
+  // the sandbox's own password instead.
+  $unusable = bin2hex(random_bytes(16));
+  $roles = array(
+    '' => array('password' => '', 'permissions' => VIEW_RACE_RESULTS_PERMISSION),
+    'Timer' => array('password' => '',
+                     'permissions' => TIMER_MESSAGE_PERMISSION,
+                     'interactive' => false),
+    'Photo' => array('password' => $unusable, 'permissions' => PHOTO_UPLOAD_PERMISSION),
+    'RaceCrew' => array('password' => $unusable,
+                        'permissions' =>
+                        VIEW_RACE_RESULTS_PERMISSION | VIEW_AWARDS_PERMISSION
+                        | CHECK_IN_RACERS_PERMISSION | REVERT_CHECK_IN_PERMISSION
+                        | ASSIGN_RACER_IMAGE_PERMISSION | PHOTO_UPLOAD_PERMISSION
+                        | PRESENT_AWARDS_PERMISSION),
+    'RaceCoordinator' => array('password' => $unusable, 'permissions' => -1));
+}
+
 if (!isset($roles)) {
   // If local/config-roles.inc doesn't exist, or for some other reason
   // doesn't set up the $roles array, then fall back to this value,

@@ -10,6 +10,8 @@ if (!have_permission(SET_UP_PERMISSION)) {
   json_not_authorized();
 } else if (strpbrk($_POST['script'], DIRECTORY_SEPARATOR."/\\") !== false) {
   json_failure('insecure', "Only local SQL script execution is allowed.");
+} else if (is_cloud_mode() && !in_array($_POST['script'], array('schema', 'update-schema'))) {
+  json_failure('insecure', "Only the schema scripts are available here.");
 } else {
 
   try {

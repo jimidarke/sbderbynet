@@ -2,9 +2,13 @@
 
 // The presence of a settings.lock file in the config directory prevents changes to
 // the database and the photo directories.  This is specifically intended to support hosting
-// for multiple groups on a single shared hosting account.
+// for multiple groups on a single shared hosting account.  It's always in effect
+// on the public cloud server.
 
 function locked_settings() {
+  if (!empty($_SERVER['DERBYNET_CLOUD_MODE'])) {
+    return true;  // Sandbox coordinators don't get to roam the server's disk
+  }
   $configdir = isset($_SERVER['DERBYNET_CONFIG_DIR']) ? $_SERVER['DERBYNET_CONFIG_DIR'] : 'local';
   return file_exists($configdir.DIRECTORY_SEPARATOR.'settings.lock');
 }

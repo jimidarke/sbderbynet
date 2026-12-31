@@ -306,6 +306,22 @@ $at_cap = count($tenants) >= TENANT_MAX;
                 var(--focus-ring, 0 0 0 3px rgba(247, 209, 23, 0.55));
   }
 
+  .tenant-row input[type=password] {
+    width: 9.5em;
+    padding: 7px 9px;
+    font-size: 13px;
+    border: 1px solid #d1d5db;
+    border-radius: var(--radius-sm, 4px);
+  }
+  .tenant-row .err { margin: 4px 0 0; min-height: 0; font-size: 12px; }
+  .new-password {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 20px;
+    font-weight: 700;
+    user-select: all;
+  }
+  .continue { color: var(--color-brand, #023882); font-weight: 600; }
+
   .err {
     color: #b91c1c;
     margin-top: 8px;
@@ -351,10 +367,10 @@ server. Open one to continue, or start fresh.</p>
     <details class="tp-help">
       <summary>Logging in</summary>
       <div class="tp-help-body">
-        On the login screen, pick any role
-        (<b>RaceCoordinator</b>, <b>RaceCrew</b>, <b>Photo</b>) and use the
-        password <code>derbynet</code>. The same password works for every
-        role on this test site.
+        Each sandbox has its own password, shown when it was created. Use it to
+        open the sandbox, and again on the login screen for any role
+        (<b>RaceCoordinator</b>, <b>RaceCrew</b>, <b>Photo</b>). Lost it, or
+        the sandbox is locked? Ask the site operator.
       </div>
     </details>
 
@@ -371,11 +387,18 @@ server. Open one to continue, or start fresh.</p>
         <div class="tenant-row">
           <div class="slug"><?php echo $slug; ?></div>
           <div class="meta"><?php echo $created; ?> &middot; <?php echo $kb; ?> KB</div>
-          <form method="post" action="action.php">
+          <?php if (tenant_has_password($t['slug'])) { ?>
+          <form class="open-form" method="post" action="action.php">
             <input type="hidden" name="action" value="tenant-select.nodata"/>
             <input type="hidden" name="slug" value="<?php echo $slug; ?>"/>
+            <input type="password" name="password" placeholder="Password"
+                   aria-label="Password for <?php echo $slug; ?>" autocomplete="off" required/>
             <input type="submit" value="Open"/>
+            <div class="err"></div>
           </form>
+          <?php } else { ?>
+          <div class="meta">Locked</div>
+          <?php } ?>
         </div>
     <?php } } ?>
     </div>
@@ -397,6 +420,13 @@ server. Open one to continue, or start fresh.</p>
         <input type="submit" value="Create &amp; open"/>
         <div class="err" id="create-err"></div>
       </form>
+      <div id="created" hidden>
+        <p>Sandbox <b id="created-slug"></b> is ready. Its password is:</p>
+        <p class="new-password" id="created-password"></p>
+        <p>Write it down now &mdash; it won't be shown again. It opens the
+          sandbox and logs in to every role.</p>
+        <a class="continue" href="index.php">I've saved it &mdash; continue</a>
+      </div>
     <?php } ?>
   </section>
 
@@ -406,15 +436,32 @@ server. Open one to continue, or start fresh.</p>
 
 <script>
 $(function(){
-  // The select form posts as a normal HTML form so the server can issue a 302.
-  // The create form we hijack to surface JSON errors inline before redirecting.
+  // Both forms are submitted by script, to show any error in place.
+  $('.open-form').on('submit', function(e) {
+    e.preventDefault();
+    var err = $(this).find('.err').text('');
+    $.post('action.php', $(this).serialize(), 'json')
+      .done(function(resp) {
+        if (resp && resp.outcome && resp.outcome.summary === 'success') {
+          window.location = 'index.php';
+        } else {
+          err.text(resp && resp.outcome ? resp.outcome.description : 'Unknown error');
+        }
+      })
+      .fail(function(xhr) {
+        err.text('Server error (' + xhr.status + ')');
+      });
+  });
   $('#create-form').on('submit', function(e) {
     e.preventDefault();
     $('#create-err').text('');
     $.post('action.php', $(this).serialize(), 'json')
       .done(function(resp) {
         if (resp && resp.outcome && resp.outcome.summary === 'success') {
-          window.location = 'index.php';
+          $('#create-form').hide();
+          $('#created-slug').text($('#slug-input').val());
+          $('#created-password').text(resp.password);
+          $('#created').prop('hidden', false);
         } else {
           var msg = resp && resp.outcome ? (resp.outcome.description || resp.outcome.summary) : 'Unknown error';
           $('#create-err').text(msg);

@@ -23,12 +23,19 @@ if (have_permission(SET_UP_PERMISSION)) {
   $written = array();
 
   if (locked_settings()) {
-    foreach (array('photo-dir', 'car-photo-dir', 'video-dir') as $post_key) {
+    foreach (array('photo-dir', 'car-photo-dir', 'video-dir', 'log-dir', 'slideshow-dir') as $post_key) {
       if (isset($_POST[$post_key])) {
         json_failure('locked', "Directory settings are locked and cannot be changed.");
         $ok = false;
       }
     }
+  }
+
+  // An image set is one of the directories under img/
+  if (isset($_POST['images-dir']) &&
+      preg_match('/^[^\/\\\\.][^\/\\\\]*$/D', $_POST['images-dir']) !== 1) {
+    json_failure('invalid-value', "Not an image set.");
+    $ok = false;
   }
 
   if (

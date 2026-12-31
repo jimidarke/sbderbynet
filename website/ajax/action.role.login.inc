@@ -6,6 +6,25 @@ require_once('inc/internal-service.inc');
 define('LOGIN_MAX_FAILURES', 10);
 define('LOGIN_WINDOW_SECS', 300);
 
+// In the cloud, a sandbox's own password logs in to any of its roles; the
+// passwords in config-roles.inc are shared by every sandbox, so aren't accepted.
+function is_correct_role_password($role, $password) {
+  if (!is_string($password)) {
+    return false;
+  }
+  if (!empty($_SERVER['DERBYNET_CLOUD_MODE'])) {
+    if (is_internal_service_request()) {
+      return true;  // Already proved itself with the shared secret
+    }
+    if ($role['password'] === '') {
+      return $password === '';  // Logging out
+    }
+    $slug = current_tenant_slug();
+    return $slug !== null && check_tenant_password($slug, $password);
+  }
+  return hash_equals((string) $role['password'], $password);
+}
+
 if (isset($_POST['name'])) {
   $name = $_POST['name'];
   $password = isset($_POST['password']) ? $_POST['password'] : '';
@@ -27,7 +46,7 @@ if (!$role) {
   // The Timer role has no password, which is fine on a private race network.
   // On a public server it would let anyone at all report race results.
   json_failure('login', "This role isn't available here");
-} else if (is_string($password) && hash_equals((string) $role['password'], $password)) {
+} else if (is_correct_role_password($role, $password)) {
   // New privileges get a new session id, so that a session id somebody else
   // might have planted or seen doesn't come along for the ride.
   session_regenerate_id(true);

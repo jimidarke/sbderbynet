@@ -3,6 +3,10 @@
 // and bind it to the current session.
 
 require_once('inc/cloud-tenant.inc');
+require_once('inc/rate-limit.inc');
+
+define('TENANT_CREATE_MAX', 5);
+define('TENANT_CREATE_WINDOW_SECS', 3600);
 
 if (($_SERVER['DERBYNET_CLOUD_MODE'] ?? '') === '') {
   json_failure('not-cloud', 'Tenant creation is only available in cloud mode.');
@@ -23,13 +27,24 @@ if (tenant_count() >= TENANT_MAX) {
   return true;
 }
 
+if (rate_limit_exceeded('tenant-create', TENANT_CREATE_MAX, TENANT_CREATE_WINDOW_SECS)) {
+  json_failure('create-throttled', 'Too many new sandboxes from your network. Please try again in an hour.');
+  return true;
+}
+
 if (is_dir(tenant_dir($slug))) {
   json_failure('already-exists', 'A sandbox named "' . htmlspecialchars($slug) . '" already exists.');
   return true;
 }
 
+rate_limit_record('tenant-create', TENANT_CREATE_WINDOW_SECS);
+
+$password = generate_tenant_password();
 try {
   create_tenant($slug);
+  if (!set_tenant_password($slug, $password)) {
+    throw new RuntimeException('Could not save the sandbox password.');
+  }
 } catch (PDOException $p) {
   json_failure('schema', 'Database setup failed: ' . $p->getMessage());
   return true;
@@ -43,5 +58,7 @@ if (!adopt_tenant_in_session($slug)) {
   return true;
 }
 
+// Shown once: only a hash is kept.
+json_out('password', $password);
 json_success();
 ?>

@@ -84,7 +84,7 @@ function load_elimination_config_list() {
  * @return array|false Configuration data or false on error
  */
 function load_elimination_config($config_file) {
-    $config_path = 'inc/elimination-configs/' . $config_file;
+    $config_path = 'inc/elimination-configs/' . basename($config_file);
     
     if (!file_exists($config_path)) {
         error_log("Elimination config file not found: " . $config_path);
