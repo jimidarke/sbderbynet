@@ -3,6 +3,23 @@
 require_once('inc/last-heat.inc');
 require_once('inc/timer-test.inc');
 
+// True if the timer reported times, and every one of them was zero.  Lanes with
+// no time (an empty lane, or a timer that only reports places) don't count
+// either way.  A DNF is 99.999, so isn't mistaken for a zero.
+function is_all_zeroes($results) {
+  $any_times = false;
+  foreach ($results as $value) {
+    if (!isset($value['time']) || $value['time'] === '') {
+      continue;
+    }
+    if (preg_match('/[^0.]/', $value['time']) === 1) {
+      return false;
+    }
+    $any_times = true;
+  }
+  return $any_times;
+}
+
 // function compare_by_finishtime(&$lhs, &$rhs) {
 //   if ($lhs['finishtime'] == $rhs['finishtime']) return 0;
 //   return ($lhs['finishtime'] < $rhs['finishtime']) ? -1 : 1;

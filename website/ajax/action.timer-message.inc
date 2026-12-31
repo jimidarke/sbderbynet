@@ -171,7 +171,7 @@ if (have_permission(TIMER_MESSAGE_PERMISSION)) {
 		// Build times string for logging
 		$times_str = [];
 		for ($i = 0; $i < $nlanes; $i++) {
-			if (isset($results[$i]) && $results[$i]['time']) {
+			if (isset($results[$i]['time']) && $results[$i]['time']) {
 				$times_str[] = "L" . ($i+1) . ":" . $results[$i]['time'] . "s";
 			}
 		}
@@ -186,7 +186,19 @@ if (have_permission(TIMER_MESSAGE_PERMISSION)) {
 			write_raceinfo('refused-results', 1 + read_raceinfo('refused-results', 0));
 			record_timer_finish(EVENT_TIMER_RESULT_REFUSED, $results, null);
 		} else {
-			if (write_heat_results($results)) {
+			$current = get_running_round();
+			if ($current['roundid'] != TIMER_TEST_ROUNDID && is_all_zeroes($results)) {
+				// Not a believable result: don't record it, and stop racing so a
+				// human has to look at the timer and then re-run the heat.
+				derby_log_error("RACE FINISHED with all-zero times - racing stopped: Round {$current['roundid']} Heat {$current['heat']}");
+				send_replay_REPLAY();
+				set_racing_state(0);
+				$racing_state = get_racing_state();
+				write_raceinfo('timer_current', '');
+				write_raceinfo('physical_start_time', 0);
+				write_raceinfo('physical_start_source', '');
+				echo "\n  <success/>\n";
+			} else if (write_heat_results($results)) {
 				$current = get_running_round();
 				derby_log_info("RACE FINISHED: Round {$current['roundid']} Heat {$current['heat']} - $times_log");
 				send_replay_REPLAY();
