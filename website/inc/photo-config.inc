@@ -191,7 +191,9 @@ class PhotoRender {
     if (substr($directory, -1) != DIRECTORY_SEPARATOR) {
       $directory .= DIRECTORY_SEPARATOR;
     }
-    return $directory.$imagename;
+    // $imagename often comes straight from a request; basename() keeps it from
+    // reaching outside this directory.
+    return $directory.basename(str_replace('\\', '/', $imagename));
   }
 
   public function target_file_path($imagename) {
@@ -242,6 +244,7 @@ class PhotoRender {
   // 'original' (i.e., deleting both cropped and other renders) only because of
   // the particular subfolder structure we use.
   public function delete_dependents($image_name) {
+    $image_name = basename(str_replace('\\', '/', $image_name));
     $mydir = $this->directory();
     if (substr($mydir, -1) != DIRECTORY_SEPARATOR) {
       $mydir .= DIRECTORY_SEPARATOR;

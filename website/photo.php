@@ -13,14 +13,14 @@ session_write_close();
 //  photo.php/<repository>/racer/<racerid>/<cachebreaker>
 // A racer-based URL requires another database fetch to get the file path, and
 // then returns exactly that file.
-//
-// URL for a file named by a RaceInfo key:
-//  photo.php/info/<key>/<cachebreaker>/<default img path>
 
 // parse_photo_url returns:
 //    { 'repository', 'url_type' }, and, depending, possibly other keys.
 function parse_photo_url($url_path_info) {
   $exploded = explode('/', $url_path_info);
+  if (count($exploded) < 4 || ($exploded[2] == 'file' && count($exploded) < 5)) {
+    return false;
+  }
   if ($exploded[2] == 'file') {
     return array('repository' => $exploded[1],
                  'url_type' => $exploded[2], // 'file'
@@ -37,11 +37,6 @@ function parse_photo_url($url_path_info) {
     return array('repository' => $exploded[1],
                  'url_type' => $exploded[2], // 'racer'
                  'racerid' => $exploded[3]);
-  } else if ($exploded[1] == 'info') {
-    return array('repository' => 'info',
-                 'url_type' => 'info',
-                 'key' => $exploded[2],
-                 'default' => implode('/', array_slice($exploded, 4)));
   } else {
     return false;
   }
@@ -56,9 +51,7 @@ if (!$parsed) {  // Malformed URL
 }
 
 
-if ($parsed['url_type'] == 'info') {
-  $file_path = read_raceinfo($parsed['key'], $parsed['default']);
-} else {
+{
   $repo = photo_repository($parsed['repository']);
   if (!$repo) {  // No such repository
     http_response_code(404);
@@ -100,6 +93,18 @@ if (!$file_path) {  // No such racer/no such photo
   exit(1);
 }
 
+// Only ever serve pictures, whatever path the database or the URL came up with.
+if (!in_array(strtolower(pathinfo($file_path, PATHINFO_EXTENSION)),
+              array('jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp')) ||
+    !is_file($file_path)) {
+  http_response_code(404);
+  echo "No such photo\n";
+  exit(1);
+}
+
+header('X-Content-Type-Options: nosniff');
+// An svg can carry script; don't let it run.
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
 header('Pragma: public');
 header('Cache-Control: max-age=86400, public');
 header('Expires: '.gmdate('D, d M Y H:i:s', time() + 86400).' GMT');

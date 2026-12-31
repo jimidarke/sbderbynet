@@ -20,6 +20,7 @@
 require_once('inc/photo-config.inc');
 require_once('inc/barcode.inc');
 require_once('inc/events.inc');
+require_once('inc/upload-checks.inc');
 
 function widen_and_clip(&$v, &$width, $scale, $max) {
   $original_width = $width;
@@ -65,14 +66,9 @@ if (!have_permission(PHOTO_UPLOAD_PERMISSION)) {
     }
 
     json_failure('upload_'.$photo['error'], $msg);
-  } else if ($photo['type'] != 'image/png' &&
-             $photo['type'] != 'image/jpeg' &&
-             $photo['type'] != 'image/gif') {
+  } else if (($photo_name = safe_image_name(urldecode($photo['name']), $photo['tmp_name'])) === false) {
     json_failure('upload_image_type', "Unacceptable file type: ".$photo['type']);
   } else {
-    $photo_name = basename(urldecode($photo['name']));
-    // Filter out special characters from the filename
-    $photo_name = preg_replace("/[^-a-zA-Z0-9 .]+/", "_", $photo_name);
     $target_name = $photo_name;
     $attempt = 1;
     while (file_exists($photo_dir.DIRECTORY_SEPARATOR.$target_name)) {
@@ -81,7 +77,7 @@ if (!have_permission(PHOTO_UPLOAD_PERMISSION)) {
       ++$attempt;
     }
     if ($target_name != $photo_name) {
-      json_out('filename-change', $target);
+      json_out('filename-change', $target_name);
     }
 
     if (move_uploaded_file($photo['tmp_name'], $photo_dir.DIRECTORY_SEPARATOR.$target_name)) {
@@ -102,7 +98,7 @@ if (!have_permission(PHOTO_UPLOAD_PERMISSION)) {
 
           if (isset($_SERVER['DERBYNET_FACEDETECT']) && is_executable($_SERVER['DERBYNET_FACEDETECT'])) {
             $output = false;
-            $coords = @exec($_SERVER['DERBYNET_FACEDETECT'].' \''.$source_file_path.'\'', $output);
+            $coords = @exec($_SERVER['DERBYNET_FACEDETECT'].' '.escapeshellarg($source_file_path), $output);
 
             if ($coords !== false) {
               $coords = explode(' ', $coords);

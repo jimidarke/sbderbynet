@@ -9,10 +9,11 @@
 //
 // $_POST['roundid']
 
-// TODO Protect against unauthorized uploads
-if (false && !have_permission(PHOTO_UPLOAD_PERMISSION)) {
-  not_authorized_body();
-} else {
+// Replay stations don't log in, so on a local network anyone may upload a video;
+// in the cloud, inc/action-permissions.inc requires a logged-in coordinator.
+require_once('inc/upload-checks.inc');
+
+{
   $video_dir = read_raceinfo('video-directory');
   $video = $_FILES['video'];
   
@@ -38,11 +39,11 @@ if (false && !have_permission(PHOTO_UPLOAD_PERMISSION)) {
     }
 
     json_failure('upload_'.$video['error'], $msg);
-    // } else if ($video['type'] != ...) {
   } else if ($video_dir === false) {
     json_failure('not-configured', "No video upload directory configured.");
+  } else if (($video_name = safe_video_name($video['name'], $video['tmp_name'])) === false) {
+    json_failure('upload_video_type', "Unacceptable video type.");
   } else {
-    $video_name = basename($video['name']);
 
     if (file_exists($video_dir.DIRECTORY_SEPARATOR.$video_name)) {
       $dot = strrpos($video_name, '.');
