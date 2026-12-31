@@ -625,7 +625,8 @@ function on_mobile_checkin_submit() {
   return false;
 }
 $(function () {
-  $("#mobile-checkin-url").val(g_preferred_urls[0] + "/mcheckin.php");
+  // The token expires an hour after this page loads.
+  $("#mobile-checkin-url").val(g_preferred_urls[0] + "/mcheckin.php?tok=" + $("#mobile-checkin-token").val());
   $("#mobile-checkin-form").on('submit', on_mobile_checkin_submit);
 });
 

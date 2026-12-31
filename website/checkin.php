@@ -6,6 +6,7 @@ session_write_close();
 require_once('inc/banner.inc');
 require_once('inc/car-numbering.inc');
 require_once('inc/schema_version.inc');
+require_once('inc/token.inc');
 require_once('inc/photo-config.inc');
 require_once('inc/classes.inc');
 require_once('inc/partitions.inc');
@@ -483,6 +484,8 @@ function column_header($text, $o)
       <div id="mobile-checkin-qrcode" style="width: 256px; margin-left: 122px;"></div>
       <div id="mobile-checkin-title" style="text-align: center; font-size: 1.5em; font-weight: bold; margin-bottom: 25px; margin-top: 10px;"></div>
       <input id="mobile-checkin-url" name="mobile-checkin-url" type="text" />
+      <!-- Only somebody already allowed to check in racers gets this far -->
+      <input id="mobile-checkin-token" type="hidden" value="<?php echo token_for_mcheckin(); ?>" />
 
       <a id="mcheckin-link" class="button_link" href="mcheckin.php">Mobile Check-In &gt;</a>
       <input type="button" value="Close" onclick="close_modal('#qrcode_settings_modal');" />
