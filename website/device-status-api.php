@@ -1,11 +1,16 @@
 <?php
+@session_start();
 require_once('inc/data.inc');      // Include database connection
 require_once('inc/authorize.inc'); // Include authorization
 
 header('Content-Type: application/json');
 
-// Check authentication via session
-if (!isset($_COOKIE['PHPSESSID'])) {
+// The race server reports device status, having logged in with the Timer role;
+// race officials read it.  The 401 tells the race server to log in again.
+session_write_close();
+$needed_permission = $_SERVER['REQUEST_METHOD'] === 'POST'
+    ? TIMER_MESSAGE_PERMISSION : (VIEW_DEVICE_STATUS | CONTROL_RACE_PERMISSION);
+if (!have_permission($needed_permission)) {
     http_response_code(401); // Unauthorized
     echo json_encode(['error' => 'Unauthorized. Please log in.']);
     exit;

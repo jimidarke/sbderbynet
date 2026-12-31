@@ -1,6 +1,8 @@
-<?php
+<?php @session_start();
 require_once('inc/data.inc'); // Include database connection
 require_once('inc/authorize.inc'); // Include authorization
+session_write_close();
+require_permission(VIEW_DEVICE_STATUS);
 
 $devices = $db->query('SELECT * FROM DeviceStatus ORDER BY last_updated DESC')->fetchAll(PDO::FETCH_ASSOC);
 ?>

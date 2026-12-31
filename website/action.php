@@ -16,6 +16,7 @@ require_once('inc/authorize.inc');
 require_once('inc/action-helpers.inc');
 require_once('inc/error-logging.inc');
 require_once('inc/error-codes.inc');
+require_once('inc/action-permissions.inc');
 
 $json_out = array();
 
@@ -106,6 +107,32 @@ if ($in_json) {
 } else {
   header('Content-Type: text/xml; charset=utf-8');
   echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+}
+
+// Decide whether this caller may run this handler before opening the database,
+// logging the action, or including any file named by the request.
+$allowed = check_action_permission($is_action, $inc);
+if ($allowed !== true) {
+  $kind = $is_action ? 'action' : 'query';
+  $shown = is_string($inc) ? $inc : '';
+  if ($in_json) {
+    if ($allowed === null) {
+      json_failure('unrecognized', "Unrecognized $kind: $shown");
+    } else {
+      json_not_authorized();
+    }
+    echo json_encode($json_out, JSON_PRETTY_PRINT | JSON_NUMERIC_CHECK)."\n";
+  } else {
+    start_response();
+    if ($allowed === null) {
+      echo '<failure code="unrecognized">Unrecognized '.$kind.': '
+          .htmlspecialchars($shown, ENT_QUOTES, 'UTF-8').'</failure>';
+    } else {
+      not_authorized_body();
+    }
+    end_response();
+  }
+  exit();
 }
 
 if (is_string($inc) && substr($inc, -7) != '.nodata') {

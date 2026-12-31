@@ -3,9 +3,13 @@
 
 require_once('inc/data.inc');
 session_write_close();
+require_once('inc/authorize.inc');
 require_once('inc/timer-logging.inc');
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && !have_permission(TIMER_MESSAGE_PERMISSION)) {
+  // Timer clients log in before they do anything else.
+  http_response_code(401);
+} else if ($_SERVER['REQUEST_METHOD'] == 'POST') {
   header('Content-Type: text/xml; charset=utf-8');
   echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
   $post_data = fopen('php://input', 'r');
