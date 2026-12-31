@@ -24,6 +24,9 @@ try {
   exit();
 }
 session_write_close();
+if (empty($_SESSION['role']) && !isset($_SESSION['setting_up'])) {
+  $_SESSION['permissions'] = $roles['']['permissions'];
+}
 
 $show_voting_button =
   $schema_version >= BALLOTING_SCHEMA &&
