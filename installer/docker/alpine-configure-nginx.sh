@@ -27,8 +27,8 @@ log_format derbynet_log
     '\$remote_addr - \$remote_user [\$time_local] '
     '"\$request" \$status '
     '\$body_bytes_sent "\$http_referer" '
-    '"\$http_user_agent" '
-    '[\$request_body]'
+    '"\$http_user_agent"'
+# Don't log \$request_body: it includes passwords.
 # Uncomment if investigating latency/performance:
 #    ' rt=\$request_time'
 #    ' ut=\$upstream_response_time'
@@ -67,7 +67,13 @@ server {
 
 	server_name _;
 
-    location ~ /.*\.php(/.*)?$ {
+    # Application internals, configuration and data aren't for browsing.
+    location ~ ^/(inc|ajax|sql|local|Data)(/|$) { return 404; }
+    location ~ (\.inc$|/\.(user|ht|git)) { return 404; }
+
+    # Pages live in the top directory and virtual/; no other .php file ever runs,
+    # so an uploaded one can't either.
+    location ~ ^/(virtual/)?[^/]+\.php(/.*)?$ {
         client_max_body_size 16M;
         include fastcgi.conf;
         fastcgi_pass unix:/var/run/php/php-fpm.sock;
@@ -76,6 +82,8 @@ server {
         # fastcgi_read_timeout value goes here, if needed.
   }
 
+
+    location ~ \.php(/|$) { return 404; }
 
 	location / {
 		# First attempt to serve request as file, then

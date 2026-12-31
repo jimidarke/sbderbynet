@@ -19,7 +19,13 @@ server {
     }
 
     # PHP handler for DerbyNet
-    location ~ derbynet/.*\.php(/.*)?$ {
+    # Application internals, configuration and data aren't for browsing: without
+    # this, local/config-roles.inc (the role passwords) is served as text.
+    location ~ ^/derbynet/(inc|ajax|sql|local|Data)(/|$) { return 404; }
+    location ~ (\.inc$|/\.(user|ht|git)) { return 404; }
+
+    # Pages live in the top directory and virtual/; no other .php file ever runs.
+    location ~ ^/derbynet/(virtual/)?[^/]+\.php(/.*)?$ {
         client_max_body_size {{ php_upload_max_filesize }};
         include snippets/fastcgi-php.conf;
         fastcgi_pass unix:/var/run/php/php-fpm.sock;
@@ -30,6 +36,8 @@ server {
     }
 
     # Static files
+    location ~ \.php(/|$) { return 404; }
+
     location ~ \.(css|js|png|jpg|gif|ico|svg|woff|woff2|ttf)$ {
         expires 1h;
         add_header Cache-Control "public, immutable";
